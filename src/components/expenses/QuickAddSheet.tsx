@@ -5,6 +5,7 @@ import { Drawer } from "vaul";
 import { motion } from "motion/react";
 import { Check, Trash2, X } from "lucide-react";
 import { useApp } from "@/components/AppContext";
+import { CategoryIcon } from "@/lib/category-icons";
 import type { Currency, EntryType } from "@/lib/types";
 
 function toLocalInputDate(iso?: string): string {
@@ -389,9 +390,11 @@ export function QuickAddSheet() {
                           }`}
                         >
                           <span
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: cat.color }}
-                          />
+                            className="shrink-0"
+                            style={{ color: selected ? "#ffffff" : cat.color }}
+                          >
+                            <CategoryIcon category={cat} className="h-3.5 w-3.5" />
+                          </span>
                           {cat.name}
                         </motion.button>
                       );

@@ -3,7 +3,7 @@ import type { Category, RecurringRule } from "./types";
 
 const DEFAULT_CATEGORIES = [
   { slug: "supermercado", name: "Supermercado", color: "#5b8c85", icon: "shopping-cart", is_unnecessary: false, sort_order: 1 },
-  { slug: "comida", name: "Comida y salidas", color: "#d98a5f", icon: "utensils", is_unnecessary: false, sort_order: 2 },
+  { slug: "comida", name: "Comida y salidas", color: "#d98a5f", icon: "hamburger", is_unnecessary: false, sort_order: 2 },
   { slug: "transporte", name: "Transporte", color: "#7a8ea3", icon: "car", is_unnecessary: false, sort_order: 3 },
   { slug: "hogar", name: "Hogar y servicios", color: "#816729", icon: "home", is_unnecessary: false, sort_order: 4 },
   { slug: "suscripciones", name: "Suscripciones", color: "#9a8ec2", icon: "repeat", is_unnecessary: false, sort_order: 5 },

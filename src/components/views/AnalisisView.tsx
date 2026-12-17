@@ -26,6 +26,8 @@ export function AnalisisView() {
         id: key,
         name: cat?.name ?? "Sin categorizar",
         color: cat?.color ?? "#191a17",
+        slug: cat?.slug,
+        icon: cat?.icon,
         amount: 0,
         count: 0,
       };

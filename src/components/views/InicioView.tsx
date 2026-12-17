@@ -2,9 +2,10 @@
 
 import React, { useMemo } from "react";
 import { motion } from "motion/react";
-import { ArrowDownLeft, ArrowUpRight, CreditCard, DollarSign, Repeat, Sparkles, Tag } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, DollarSign, Sparkles } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { cardItemVariants, staggerContainerVariants } from "@/components/ui/MotionStagger";
+import { CategoryIcon } from "@/lib/category-icons";
 import { formatMoney, formatShortDate } from "@/lib/formatters";
 
 export function InicioView() {
@@ -202,9 +203,11 @@ export function InicioView() {
                         className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-ink hover:border-ink"
                       >
                         <span
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: cat.color }}
-                        />
+                          className="shrink-0"
+                          style={{ color: cat.color }}
+                        >
+                          <CategoryIcon category={cat} className="h-3 w-3" />
+                        </span>
                         {cat.name}
                       </motion.button>
                     ))}
@@ -264,12 +267,8 @@ export function InicioView() {
                       >
                         {isIncome ? (
                           <ArrowDownLeft className="h-4 w-4" />
-                        ) : exp.source === "apple_pay" ? (
-                          <CreditCard className="h-4 w-4" />
-                        ) : exp.source === "recurring" ? (
-                          <Repeat className="h-4 w-4" />
                         ) : (
-                          <Tag className="h-4 w-4" />
+                          <CategoryIcon category={cat} className="h-4 w-4" />
                         )}
                       </span>
                       <div className="min-w-0">
@@ -288,10 +287,12 @@ export function InicioView() {
                     </div>
                     <span
                       className={`tabular-nums shrink-0 text-sm font-medium ${
-                        isIncome ? "text-[#265c44]" : "text-ink"
+                        isIncome ? "text-[#265c44]" : "text-[#b3483b]"
                       }`}
                     >
-                      {isIncome ? `+ ${formatMoney(exp.amount, exp.currency)}` : formatMoney(exp.amount, exp.currency)}
+                      {isIncome
+                        ? `+ ${formatMoney(exp.amount, exp.currency)}`
+                        : `- ${formatMoney(exp.amount, exp.currency)}`}
                     </span>
                   </button>
                 );

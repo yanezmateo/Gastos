@@ -2,9 +2,10 @@
 
 import React, { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowDownLeft, CreditCard, Download, Pencil, Repeat, Search, Tag } from "lucide-react";
+import { ArrowDownLeft, Download, Pencil, Search } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { cardItemVariants, staggerContainerVariants } from "@/components/ui/MotionStagger";
+import { CategoryIcon } from "@/lib/category-icons";
 import { exportMonthToXlsx } from "@/lib/export-xlsx";
 import {
   formatDayHeader,
@@ -250,12 +251,8 @@ export function MovimientosView() {
                           >
                             {isIncome ? (
                               <ArrowDownLeft className="h-4 w-4" />
-                            ) : exp.source === "apple_pay" ? (
-                              <CreditCard className="h-4 w-4" />
-                            ) : exp.source === "recurring" ? (
-                              <Repeat className="h-4 w-4" />
                             ) : (
-                              <Tag className="h-4 w-4" />
+                              <CategoryIcon category={cat} className="h-4 w-4" />
                             )}
                           </span>
                           <div className="min-w-0">
@@ -274,10 +271,12 @@ export function MovimientosView() {
                         </div>
                         <span
                           className={`tabular-nums shrink-0 text-sm font-medium ${
-                            isIncome ? "text-[#265c44]" : "text-ink"
+                            isIncome ? "text-[#265c44]" : "text-[#b3483b]"
                           }`}
                         >
-                          {isIncome ? `+ ${formatMoney(exp.amount, exp.currency)}` : formatMoney(exp.amount, exp.currency)}
+                          {isIncome
+                            ? `+ ${formatMoney(exp.amount, exp.currency)}`
+                            : `- ${formatMoney(exp.amount, exp.currency)}`}
                         </span>
                       </button>
                     );
@@ -333,9 +332,11 @@ export function MovimientosView() {
                           ) : (
                             <div className="inline-flex items-center gap-2">
                               <span
-                                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                                style={{ backgroundColor: cat?.color ?? "#ff682c" }}
-                              />
+                                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] bg-surface-subtle"
+                                style={{ color: cat?.color ?? "#ff682c" }}
+                              >
+                                <CategoryIcon category={cat} className="h-3.5 w-3.5" />
+                              </span>
                               <select
                                 value={exp.category_id ?? ""}
                                 onChange={(e) => assignCategory(exp.id, e.target.value || null)}
@@ -367,10 +368,12 @@ export function MovimientosView() {
                         </td>
                         <td
                           className={`tabular-nums whitespace-nowrap px-5 py-3 text-right font-medium ${
-                            isIncome ? "text-[#265c44]" : "text-ink"
+                            isIncome ? "text-[#265c44]" : "text-[#b3483b]"
                           }`}
                         >
-                          {isIncome ? `+ ${formatMoney(exp.amount, exp.currency)}` : formatMoney(exp.amount, exp.currency)}
+                          {isIncome
+                            ? `+ ${formatMoney(exp.amount, exp.currency)}`
+                            : `- ${formatMoney(exp.amount, exp.currency)}`}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right">
                           <button

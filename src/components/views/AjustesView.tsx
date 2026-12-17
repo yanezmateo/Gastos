@@ -7,18 +7,22 @@ import {
   Check,
   Copy,
   LogOut,
+  Pencil,
   Plus,
   RefreshCw,
   Send,
   Smartphone,
   Trash2,
+  X,
 } from "lucide-react";
 import { useApp, type TokenMeta } from "@/components/AppContext";
+import { FeedbackCard } from "@/components/expenses/FeedbackCard";
 import { ScreenshotImportCard } from "@/components/expenses/ScreenshotImportCard";
 import { cardItemVariants, staggerContainerVariants } from "@/components/ui/MotionStagger";
+import { CategoryIcon } from "@/lib/category-icons";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney, getCurrentMonthKey } from "@/lib/formatters";
-import type { Currency } from "@/lib/types";
+import type { Currency, RecurringRule } from "@/lib/types";
 
 export function AjustesView() {
   const router = useRouter();
@@ -46,6 +50,15 @@ export function AjustesView() {
   const [recCategoryId, setRecCategoryId] = useState("");
   const [recDay, setRecDay] = useState("1");
   const [addingRec, setAddingRec] = useState(false);
+
+  // Editar recurrente
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editCurrency, setEditCurrency] = useState<Currency>("UYU");
+  const [editDay, setEditDay] = useState("1");
+  const [editCategoryId, setEditCategoryId] = useState("");
+  const [savingRule, setSavingRule] = useState(false);
 
   // Nueva categoria
   const [catName, setCatName] = useState("");
@@ -136,7 +149,46 @@ export function AjustesView() {
 
   async function deleteRecurring(id: string) {
     await fetch(`/api/recurring/${id}`, { method: "DELETE" });
+    if (editingRuleId === id) setEditingRuleId(null);
     await refresh({ background: true });
+  }
+
+  function startEditingRule(rule: RecurringRule) {
+    setEditingRuleId(rule.id);
+    setEditTitle(rule.title);
+    setEditAmount(String(rule.amount));
+    setEditCurrency(rule.currency);
+    setEditDay(String(rule.day_of_month));
+    setEditCategoryId(rule.category_id ?? "");
+  }
+
+  function cancelEditingRule() {
+    setEditingRuleId(null);
+  }
+
+  async function handleSaveRule(e: React.FormEvent, ruleId: string) {
+    e.preventDefault();
+    const numeric = Number(editAmount.replace(",", "."));
+    if (!editTitle.trim() || !Number.isFinite(numeric) || numeric <= 0) return;
+    setSavingRule(true);
+    try {
+      await fetch(`/api/recurring/${ruleId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editTitle.trim(),
+          amount: numeric,
+          currency: editCurrency,
+          day_of_month: Number(editDay) || 1,
+          category_id: editCategoryId || null,
+          sync_month_key: monthKey,
+        }),
+      });
+      setEditingRuleId(null);
+      await refresh({ background: true });
+    } finally {
+      setSavingRule(false);
+    }
   }
 
   async function handleAddCategory(e: React.FormEvent) {
@@ -365,39 +417,126 @@ export function AjustesView() {
                 No tenés gastos recurrentes configurados todavía.
               </p>
             ) : (
-              summary.recurringRules.map((rule) => (
-                <div key={rule.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className={`truncate text-sm font-medium ${rule.is_active ? "text-ink" : "text-ink-muted line-through"}`}>
-                      {rule.title}
-                    </p>
-                    <p className="tabular-nums text-xs text-ink-muted">
-                      Día {rule.day_of_month} · {formatMoney(rule.amount, rule.currency)}
-                    </p>
+              summary.recurringRules.map((rule) =>
+                editingRuleId === rule.id ? (
+                  <form
+                    key={rule.id}
+                    onSubmit={(e) => handleSaveRule(e, rule.id)}
+                    className="my-2 space-y-2.5 rounded-[16px] bg-surface-subtle p-3.5"
+                  >
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        placeholder="Nombre del gasto fijo"
+                        className="rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink outline-none"
+                      />
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditCurrency((c) => (c === "UYU" ? "USD" : "UYU"))
+                          }
+                          className="rounded-[10px] border border-border bg-surface px-2.5 py-2 text-xs font-medium text-ink"
+                        >
+                          {editCurrency}
+                        </button>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={editAmount}
+                          onChange={(e) => setEditAmount(e.target.value)}
+                          placeholder="Monto"
+                          className="tabular-nums min-w-0 flex-1 rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink outline-none"
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          max={28}
+                          value={editDay}
+                          onChange={(e) => setEditDay(e.target.value)}
+                          title="Día del mes"
+                          className="tabular-nums w-14 rounded-[10px] border border-border bg-surface px-2 py-2 text-center text-sm text-ink outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <select
+                        value={editCategoryId}
+                        onChange={(e) => setEditCategoryId(e.target.value)}
+                        className="min-w-0 flex-1 rounded-[10px] border border-border bg-surface px-3 py-2 text-xs font-medium text-ink outline-none"
+                      >
+                        <option value="">Sin categoría</option>
+                        {summary.categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={cancelEditingRule}
+                          className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-surface px-3 text-xs font-medium text-ink-muted hover:text-ink"
+                        >
+                          <X className="h-3 w-3" />
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingRule}
+                          className="inline-flex h-8 items-center gap-1 rounded-full bg-ink px-3.5 text-xs font-medium text-white disabled:opacity-60"
+                        >
+                          <Check className="h-3 w-3" />
+                          {savingRule ? "Guardando..." : "Guardar"}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                ) : (
+                  <div key={rule.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className={`truncate text-sm font-medium ${rule.is_active ? "text-ink" : "text-ink-muted line-through"}`}>
+                        {rule.title}
+                      </p>
+                      <p className="tabular-nums text-xs text-ink-muted">
+                        Día {rule.day_of_month} · {formatMoney(rule.amount, rule.currency)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleRecurring(rule.id, rule.is_active)}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                          rule.is_active
+                            ? "border-border bg-sage/35 text-ink"
+                            : "border-border bg-surface-subtle text-ink-muted"
+                        }`}
+                      >
+                        {rule.is_active ? "Activo" : "Pausado"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startEditingRule(rule)}
+                        className="p-1 text-ink-muted hover:text-ink"
+                        aria-label="Editar recurrente"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteRecurring(rule.id)}
+                        className="p-1 text-ink-muted hover:text-ember"
+                        aria-label="Eliminar recurrente"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleRecurring(rule.id, rule.is_active)}
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                        rule.is_active
-                          ? "border-border bg-sage/35 text-ink"
-                          : "border-border bg-surface-subtle text-ink-muted"
-                      }`}
-                    >
-                      {rule.is_active ? "Activo" : "Pausado"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteRecurring(rule.id)}
-                      className="p-1 text-ink-muted hover:text-ember"
-                      aria-label="Eliminar recurrente"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))
+                ),
+              )
             )}
           </div>
         </motion.section>
@@ -503,10 +642,31 @@ export function AjustesView() {
             )}
           </div>
 
-          <ol className="mt-4 space-y-1.5 text-xs text-ink-secondary">
-            <li>1. En Atajos: acción <strong>Texto</strong> con la <em>Cantidad</em> de Wallet.</li>
-            <li>2. Acción <strong>Obtener contenido de URL</strong> (<code>POST</code> JSON con campos <code>token</code>, <code>amount</code>, <code>merchant</code> y <code>card</code>).</li>
-            <li>3. Disparador <strong>Wallet</strong>: marcar <em>Ejecutar de inmediato</em> y desactivar <em>Notificar al ejecutar</em>.</li>
+          <ol className="mt-4 space-y-2 text-xs leading-relaxed text-ink-secondary">
+            <li>
+              1. Abrí <strong>Atajos (Shortcuts)</strong> → tocá <strong>+</strong> → arriba a la derecha tocá <strong>Editar</strong>.
+            </li>
+            <li>
+              2. Tocá el filtro <strong>Automatización</strong> → buscá <strong>Wallet</strong> (<em>&quot;Al realizar un pago sin contacto con mi tarjeta...&quot;</em>) → dejalo en <strong>Cualquier tarjeta</strong>, tocá la flechita <strong>&gt;</strong> y marcá <strong>Ejecutar de inmediato</strong> (desactivá <em>Notificar al ejecutar</em>).
+            </li>
+            <li>
+              3. En <strong>Buscar</strong> agregá la acción <strong>Texto</strong> → tocá adentro e insertá la variable <strong>Cantidad</strong> de Wallet (evita que iOS envíe el monto vacío).
+            </li>
+            <li>
+              4. Agregá <strong>Obtener contenido de URL</strong> → pegá la <strong>URL del webhook</strong> de arriba → tocá <strong>&gt;</strong> y dejá <strong>Método: POST</strong>, <strong>Encabezados:</strong> vacío, y <strong>Solicitar cuerpo: JSON</strong>.
+            </li>
+            <li>
+              5. Tocá <strong>+ Agregar nuevo campo</strong> (tipo <strong>Texto</strong>) 4 veces con estas claves exactas en minúsculas:
+              <ul className="mt-1 space-y-0.5 pl-3 text-[11px] text-ink-muted">
+                <li>• <code>token</code> → tu token secreto de arriba</li>
+                <li>• <code>amount</code> → variable <strong>Texto</strong> (del paso 3)</li>
+                <li>• <code>merchant</code> → variable <strong>Comercio</strong> de Wallet</li>
+                <li>• <code>card</code> → variable <strong>Tarjeta o pase</strong> de Wallet</li>
+              </ul>
+            </li>
+            <li>
+              6. Renombralo arriba a <strong>Gastos Apple Pay</strong> y salí con <strong>&lt;</strong> (se guarda solo).
+            </li>
           </ol>
         </motion.section>
 
@@ -523,9 +683,11 @@ export function AjustesView() {
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-3 py-1 text-xs font-medium text-ink"
               >
                 <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: cat.color }}
-                />
+                  className="shrink-0"
+                  style={{ color: cat.color }}
+                >
+                  <CategoryIcon category={cat} className="h-3.5 w-3.5" />
+                </span>
                 {cat.name}
               </span>
             ))}
@@ -554,6 +716,14 @@ export function AjustesView() {
               Crear
             </button>
           </form>
+        </motion.section>
+
+        {/* Comentarios y reportes */}
+        <motion.section
+          variants={cardItemVariants}
+          className="rounded-[24px] border border-border bg-surface p-5 md:p-6"
+        >
+          <FeedbackCard />
         </motion.section>
 
         {/* Sesion */}

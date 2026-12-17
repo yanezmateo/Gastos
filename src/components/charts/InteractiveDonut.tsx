@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import { motion } from "motion/react";
+import { CategoryIcon } from "@/lib/category-icons";
 import { formatMoney } from "@/lib/formatters";
 import type { Currency } from "@/lib/types";
 
@@ -11,6 +12,8 @@ export interface DonutSlice {
   color: string;
   amount: number;
   count: number;
+  slug?: string;
+  icon?: string;
 }
 
 export function InteractiveDonut({
@@ -22,6 +25,7 @@ export function InteractiveDonut({
   currency: Currency;
   salaryUYU?: number;
 }) {
+  const maskId = useId();
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const total = useMemo(
@@ -42,9 +46,12 @@ export function InteractiveDonut({
   const computedArcs = useMemo(() => {
     if (total <= 0) return [];
     let accumulated = 0;
+    const gap = slices.length > 1 ? 1.5 : 0;
     return slices.map((slice) => {
       const ratio = slice.amount / total;
-      const dashLength = Math.max(0, ratio * circumference - (slices.length > 1 ? 3 : 0));
+      const rawLength = ratio * circumference;
+      const dashLength =
+        slices.length > 1 ? Math.max(2, rawLength - gap) : circumference;
       const dashOffset = -accumulated * circumference;
       accumulated += ratio;
       return {
@@ -85,6 +92,23 @@ export function InteractiveDonut({
           viewBox={`0 0 ${size} ${size}`}
           className="-rotate-90 overflow-visible"
         >
+          <defs>
+            <mask id={maskId}>
+              <motion.circle
+                key={currency}
+                cx={center}
+                cy={center}
+                r={radius}
+                fill="none"
+                stroke="white"
+                strokeWidth={44}
+                strokeLinecap="butt"
+                initial={{ strokeDasharray: `0 ${circumference}` }}
+                animate={{ strokeDasharray: `${circumference} ${circumference}` }}
+                transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </mask>
+          </defs>
           <circle
             cx={center}
             cy={center}
@@ -93,32 +117,34 @@ export function InteractiveDonut({
             stroke="#f5f5f7"
             strokeWidth={24}
           />
-          {computedArcs.map((arc) => {
-            const isSelected = activeId === arc.id;
-            const dimmed = activeId !== null && !isSelected;
-            return (
-              <motion.circle
-                key={arc.id}
-                cx={center}
-                cy={center}
-                r={radius}
-                fill="none"
-                stroke={arc.color}
-                strokeLinecap="round"
-                strokeDasharray={`${arc.dashLength} ${circumference}`}
-                strokeDashoffset={arc.dashOffset}
-                initial={{ opacity: 0, strokeWidth: 22 }}
-                animate={{
-                  opacity: dimmed ? 0.28 : 1,
-                  strokeWidth: isSelected ? 29 : 24,
-                  scale: isSelected ? 1.03 : 1,
-                }}
-                transition={{ type: "spring", stiffness: 360, damping: 28 }}
-                style={{ transformOrigin: `${center}px ${center}px`, cursor: "pointer" }}
-                onClick={() => setActiveId(isSelected ? null : arc.id)}
-              />
-            );
-          })}
+          <g mask={`url(#${maskId})`}>
+            {computedArcs.map((arc) => {
+              const isSelected = activeId === arc.id;
+              const dimmed = activeId !== null && !isSelected;
+              return (
+                <motion.circle
+                  key={arc.id}
+                  cx={center}
+                  cy={center}
+                  r={radius}
+                  fill="none"
+                  stroke={arc.color}
+                  strokeLinecap="butt"
+                  strokeDasharray={`${arc.dashLength} ${circumference}`}
+                  strokeDashoffset={arc.dashOffset}
+                  initial={false}
+                  animate={{
+                    opacity: dimmed ? 0.28 : 1,
+                    strokeWidth: isSelected ? 29 : 24,
+                    scale: isSelected ? 1.03 : 1,
+                  }}
+                  transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                  style={{ transformOrigin: `${center}px ${center}px`, cursor: "pointer" }}
+                  onClick={() => setActiveId(isSelected ? null : arc.id)}
+                />
+              );
+            })}
+          </g>
         </svg>
 
         <button
@@ -158,9 +184,18 @@ export function InteractiveDonut({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
-                    className="h-3 w-3 shrink-0 rounded-full"
-                    style={{ backgroundColor: arc.color }}
-                  />
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] bg-surface-subtle"
+                    style={{ color: arc.color }}
+                  >
+                    <CategoryIcon
+                      category={
+                        arc.slug || arc.icon
+                          ? { slug: arc.slug ?? "", icon: arc.icon ?? "", name: arc.name }
+                          : { slug: "", icon: "", name: arc.name }
+                      }
+                      className="h-3.5 w-3.5"
+                    />
+                  </span>
                   <span className="truncate text-sm font-medium text-ink">
                     {arc.name}
                   </span>

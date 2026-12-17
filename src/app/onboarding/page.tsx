@@ -576,10 +576,10 @@ export default function OnboardingPage() {
                   </div>
                 )}
 
-                <ol className="space-y-1.5 rounded-[16px] border border-border bg-surface p-3.5 text-xs text-ink-secondary">
-                  <li>1. Abrí <strong>Atajos → Automatización → + → Transacción</strong>.</li>
-                  <li>2. Marcá <strong>Ejecutar de inmediato</strong> y desactivá <em>Notificar al ejecutar</em>.</li>
-                  <li>3. Elegí <strong>Ejecutar atajo &quot;Registrar Gasto&quot;</strong> con tu token personal.</li>
+                <ol className="space-y-1.5 rounded-[16px] border border-border bg-surface p-3.5 text-xs leading-relaxed text-ink-secondary">
+                  <li>1. Abrí <strong>Atajos</strong> → <strong>+</strong> → <strong>Editar</strong> → filtro <strong>Automatización</strong> → <strong>Wallet</strong> (<em>Cualquier tarjeta</em>, <strong>Ejecutar de inmediato</strong>).</li>
+                  <li>2. Agregá <strong>Texto</strong> con la variable <strong>Cantidad</strong> de Wallet.</li>
+                  <li>3. Agregá <strong>Obtener contenido de URL</strong> (<code>POST</code>, <strong>Solicitar cuerpo: JSON</strong>) apuntando al webhook de <em>Ajustes</em> con los campos <code>token</code>, <code>amount</code> (<em>Texto</em>), <code>merchant</code> (<em>Comercio</em>) y <code>card</code> (<em>Tarjeta o pase</em>).</li>
                 </ol>
               </div>
             )}
