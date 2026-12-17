@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useApp, type TokenMeta } from "@/components/AppContext";
+import { ScreenshotImportCard } from "@/components/expenses/ScreenshotImportCard";
 import { cardItemVariants, staggerContainerVariants } from "@/components/ui/MotionStagger";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney, getCurrentMonthKey } from "@/lib/formatters";
@@ -402,11 +403,19 @@ export function AjustesView() {
         </motion.section>
       </motion.div>
 
-      {/* Columna derecha: Apple Pay + Categorías + Cuenta */}
+      {/* Columna derecha: Importar capturas + Apple Pay + Categorías + Cuenta */}
       <motion.div
         variants={staggerContainerVariants}
         className="space-y-4 lg:col-span-6"
       >
+        {/* Importar capturas con IA */}
+        <motion.section
+          variants={cardItemVariants}
+          className="rounded-[24px] border border-border bg-surface p-5 md:p-6"
+        >
+          <ScreenshotImportCard />
+        </motion.section>
+
         {/* Integracion Apple Pay */}
         <motion.section
           variants={cardItemVariants}
