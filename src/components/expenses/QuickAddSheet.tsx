@@ -15,6 +15,35 @@ function toLocalInputDate(iso?: string): string {
   return `${y}-${m}-${day}`;
 }
 
+function formatAmountInput(raw: string): string {
+  const cleaned = raw.replace(/[^\d,]/g, "");
+  if (!cleaned) return "";
+
+  const commaIdx = cleaned.indexOf(",");
+  const hasComma = commaIdx !== -1;
+  const intRaw = (hasComma ? cleaned.slice(0, commaIdx) : cleaned).replace(/^0+(?=\d)/, "");
+  const decRaw = hasComma ? cleaned.slice(commaIdx + 1).replace(/,/g, "").slice(0, 2) : "";
+
+  const formattedInt = intRaw.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  if (hasComma) {
+    return `${formattedInt || "0"},${decRaw}`;
+  }
+  return formattedInt;
+}
+
+function formatNumberToInput(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return "";
+  const fixed = Math.round(n * 100) / 100;
+  const [intPart, decPart] = String(fixed).split(".");
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return decPart ? `${formattedInt},${decPart}` : formattedInt;
+}
+
+function parseFormattedAmount(text: string): number {
+  const normalized = text.replace(/\./g, "").replace(",", ".");
+  return Number(normalized);
+}
+
 export function QuickAddSheet() {
   const { sheetOpen, closeSheet, editingExpense, summary, refresh } = useApp();
   const categories = summary?.categories ?? [];
@@ -30,14 +59,14 @@ export function QuickAddSheet() {
   const [err, setErr] = useState<string | null>(null);
 
   const [keyboardInset, setKeyboardInset] = useState(0);
-  const [maxHeightPx, setMaxHeightPx] = useState<number | null>(null);
+  const [maxSheetHeight, setMaxSheetHeight] = useState<number | null>(null);
 
   const keyboardOpen = keyboardInset > 80;
 
   useEffect(() => {
     if (!sheetOpen) {
       setKeyboardInset(0);
-      setMaxHeightPx(null);
+      setMaxSheetHeight(null);
       return;
     }
 
@@ -50,7 +79,7 @@ export function QuickAddSheet() {
       rafId = requestAnimationFrame(() => {
         const inset = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
         setKeyboardInset(inset);
-        setMaxHeightPx(Math.max(260, Math.floor(vv.height - 16)));
+        setMaxSheetHeight(Math.max(320, Math.floor(window.innerHeight - Math.max(16, vv.offsetTop + 12))));
       });
     };
 
@@ -70,7 +99,7 @@ export function QuickAddSheet() {
     setErr(null);
     if (editingExpense) {
       setEntryType(editingExpense.entry_type === "income" ? "income" : "expense");
-      setAmount(String(editingExpense.amount));
+      setAmount(formatNumberToInput(editingExpense.amount));
       setCurrency(editingExpense.currency);
       setCategoryId(editingExpense.category_id ?? "");
       setMerchant(editingExpense.merchant_clean);
@@ -102,7 +131,7 @@ export function QuickAddSheet() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const numericAmount = Number(amount.replace(",", "."));
+    const numericAmount = parseFormattedAmount(amount);
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       setErr("Ingresá un monto mayor a 0");
       return;
@@ -162,6 +191,7 @@ export function QuickAddSheet() {
   return (
     <Drawer.Root
       open={sheetOpen}
+      direction="bottom"
       repositionInputs={false}
       onOpenChange={(open) => {
         if (!open) {
@@ -174,10 +204,9 @@ export function QuickAddSheet() {
         <Drawer.Overlay className="fixed inset-0 z-50 bg-ink/30 backdrop-blur-[2px]" />
         <Drawer.Content
           style={{
-            bottom: keyboardOpen ? `${keyboardInset}px` : "0px",
-            maxHeight: maxHeightPx ? `${maxHeightPx}px` : "92dvh",
+            maxHeight: maxSheetHeight ? `${maxSheetHeight}px` : "92dvh",
           }}
-          className="fixed inset-x-0 z-50 mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border-t border-border bg-surface outline-none transition-[bottom,max-height] duration-150 ease-out"
+          className="fixed inset-x-0 bottom-0 z-50 mx-auto flex w-full max-w-lg touch-pan-y flex-col overflow-hidden overflow-x-hidden rounded-t-[28px] border-t border-border bg-surface outline-none transition-[max-height] duration-150 ease-out"
         >
           {/* Header fijo */}
           <div className="shrink-0 px-5 pb-3 pt-3">
@@ -242,7 +271,7 @@ export function QuickAddSheet() {
 
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
             {/* Cuerpo scrolleable */}
-            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 pb-3">
+            <div className="min-h-0 flex-1 touch-pan-y space-y-3.5 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pb-3">
               {/* Selector Gasto | Ingreso */}
               <div className="grid grid-cols-2 gap-1 rounded-full bg-surface-subtle p-1">
                 {(
@@ -282,9 +311,9 @@ export function QuickAddSheet() {
                     ? `Monto a ingresar (${currency})`
                     : `Monto (${currency})`}
                 </label>
-                <div className="mt-1 flex items-baseline gap-2">
+                <div className="mt-1 flex items-center gap-2">
                   <span
-                    className={`shrink-0 whitespace-nowrap text-2xl font-normal ${
+                    className={`shrink-0 whitespace-nowrap text-[26px] font-normal leading-none ${
                       entryType === "income" ? "text-[#265c44]" : "text-ink-muted"
                     }`}
                   >
@@ -298,8 +327,8 @@ export function QuickAddSheet() {
                     placeholder="0"
                     value={amount}
                     onFocus={handleFieldFocus}
-                    onChange={(e) => setAmount(e.target.value)}
-                    className="tabular-nums min-w-0 flex-1 bg-transparent text-[36px] font-normal tracking-[-0.02em] text-ink outline-none placeholder:text-ink-muted/40"
+                    onChange={(e) => setAmount(formatAmountInput(e.target.value))}
+                    className="tabular-nums min-w-0 flex-1 bg-transparent text-[26px] font-normal leading-none tracking-[-0.02em] text-ink outline-none placeholder:text-ink-muted/40"
                   />
                 </div>
               </div>
@@ -391,11 +420,14 @@ export function QuickAddSheet() {
               )}
             </div>
 
-            {/* Footer fijo sobre el teclado */}
+            {/* Footer fijo conectado sin espacio sobre el teclado */}
             <div
+              style={{
+                paddingBottom: keyboardOpen ? `${keyboardInset + 8}px` : undefined,
+              }}
               className={`shrink-0 border-t border-border/70 bg-surface px-5 pt-3 ${
                 keyboardOpen
-                  ? "pb-3"
+                  ? ""
                   : "pb-[calc(20px+env(safe-area-inset-bottom,0px))]"
               }`}
             >
