@@ -1,8 +1,6 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import {
   ChevronLeft,
@@ -14,28 +12,35 @@ import {
   Settings,
   Wallet,
 } from "lucide-react";
-import { useApp } from "@/components/AppContext";
+import { useApp, type AppTab } from "@/components/AppContext";
 import { QuickAddSheet } from "@/components/expenses/QuickAddSheet";
+import { InicioView } from "@/components/views/InicioView";
+import { MovimientosView } from "@/components/views/MovimientosView";
+import { AnalisisView } from "@/components/views/AnalisisView";
+import { AjustesView } from "@/components/views/AjustesView";
 import { formatMonthLabel } from "@/lib/formatters";
 
-const NAV_ITEMS = [
+const NAV_ITEMS: ReadonlyArray<{
+  href: AppTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
   { href: "/", label: "Inicio", icon: Home },
   { href: "/movimientos", label: "Movimientos", icon: ListOrdered },
   { href: "/analisis", label: "Análisis", icon: PieChart },
   { href: "/ajustes", label: "Ajustes", icon: Settings },
-] as const;
+];
 
-const PAGE_TITLES: Record<string, string> = {
+const PAGE_TITLES: Record<AppTab, string> = {
   "/": "Gastos",
   "/movimientos": "Movimientos",
   "/analisis": "Análisis",
   "/ajustes": "Ajustes",
 };
 
-export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const { monthKey, stepMonth, openCreateSheet } = useApp();
-  const pageTitle = PAGE_TITLES[pathname] ?? "Gastos";
+export function AppShell({ children }: { children?: React.ReactNode }) {
+  const { activeTab, navigateTab, monthKey, stepMonth, openCreateSheet } = useApp();
+  const pageTitle = PAGE_TITLES[activeTab] ?? "Gastos";
 
   return (
     <div className="min-h-dvh bg-canvas text-ink md:flex">
@@ -66,20 +71,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <nav className="flex flex-1 flex-col gap-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active = activeTab === item.href;
             return (
-              <Link
+              <button
                 key={item.href}
-                href={item.href}
-                className={`relative flex items-center gap-3 rounded-[12px] px-3 py-2.5 text-sm font-medium transition-colors ${
+                type="button"
+                onClick={() => navigateTab(item.href)}
+                className={`relative flex items-center gap-3 rounded-[12px] px-3 py-2.5 text-left text-sm font-medium transition-colors ${
                   active
-                    ? "bg-surface text-ink border border-border"
+                    ? "border border-border bg-surface text-ink"
                     : "text-ink-muted hover:bg-surface/60 hover:text-ink"
                 }`}
               >
                 <Icon className="h-4 w-4" />
                 <span>{item.label}</span>
-              </Link>
+              </button>
             );
           })}
         </nav>
@@ -146,6 +152,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pb-[calc(104px+env(safe-area-inset-bottom,0px))] pt-4 md:px-10 md:py-8">
+          {activeTab === "/" && <InicioView />}
+          {activeTab === "/movimientos" && <MovimientosView />}
+          {activeTab === "/analisis" && <AnalisisView />}
+          {activeTab === "/ajustes" && <AjustesView />}
           {children}
         </main>
       </div>
@@ -155,17 +165,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <nav className="ios-frosted shadow-floating-bar pointer-events-auto flex h-16 w-full max-w-md items-center justify-around rounded-full px-2">
           {NAV_ITEMS.slice(0, 2).map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active = activeTab === item.href;
             return (
-              <Link
+              <button
                 key={item.href}
-                href={item.href}
+                type="button"
+                onClick={() => navigateTab(item.href)}
                 className="relative flex h-12 w-16 flex-col items-center justify-center gap-0.5 rounded-full"
               >
                 {active && (
                   <motion.span
                     layoutId="ios-tab-pill"
-                    transition={{ type: "spring", stiffness: 480, damping: 34, mass: 0.8 }}
+                    transition={{ type: "spring", stiffness: 520, damping: 36, mass: 0.7 }}
                     className="absolute inset-x-1 inset-y-1 rounded-full bg-surface"
                   />
                 )}
@@ -181,7 +192,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   {item.label}
                 </span>
-              </Link>
+              </button>
             );
           })}
 
@@ -198,17 +209,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {NAV_ITEMS.slice(2).map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active = activeTab === item.href;
             return (
-              <Link
+              <button
                 key={item.href}
-                href={item.href}
+                type="button"
+                onClick={() => navigateTab(item.href)}
                 className="relative flex h-12 w-16 flex-col items-center justify-center gap-0.5 rounded-full"
               >
                 {active && (
                   <motion.span
                     layoutId="ios-tab-pill"
-                    transition={{ type: "spring", stiffness: 480, damping: 34, mass: 0.8 }}
+                    transition={{ type: "spring", stiffness: 520, damping: 36, mass: 0.7 }}
                     className="absolute inset-x-1 inset-y-1 rounded-full bg-surface"
                   />
                 )}
@@ -224,7 +236,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   {item.label}
                 </span>
-              </Link>
+              </button>
             );
           })}
         </nav>

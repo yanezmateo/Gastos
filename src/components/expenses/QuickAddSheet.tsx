@@ -28,6 +28,42 @@ export function QuickAddSheet() {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  const [maxHeightPx, setMaxHeightPx] = useState<number | null>(null);
+
+  const keyboardOpen = keyboardInset > 80;
+
+  useEffect(() => {
+    if (!sheetOpen) {
+      setKeyboardInset(0);
+      setMaxHeightPx(null);
+      return;
+    }
+
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    let rafId = 0;
+    const syncViewport = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const inset = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
+        setKeyboardInset(inset);
+        setMaxHeightPx(Math.max(260, Math.floor(vv.height - 16)));
+      });
+    };
+
+    syncViewport();
+    vv.addEventListener("resize", syncViewport);
+    vv.addEventListener("scroll", syncViewport);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      vv.removeEventListener("resize", syncViewport);
+      vv.removeEventListener("scroll", syncViewport);
+    };
+  }, [sheetOpen]);
+
   useEffect(() => {
     if (!sheetOpen) return;
     setErr(null);
@@ -47,6 +83,19 @@ export function QuickAddSheet() {
       setDateStr(toLocalInputDate());
     }
   }, [sheetOpen, editingExpense, categories]);
+
+  function handleFieldFocus(e: React.FocusEvent<HTMLInputElement>) {
+    const el = e.currentTarget;
+    window.setTimeout(() => {
+      el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, 120);
+  }
+
+  function dismissKeyboard() {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -82,8 +131,9 @@ export function QuickAddSheet() {
         throw new Error(j.error || "No se pudo guardar");
       }
 
-      await refresh();
+      dismissKeyboard();
       closeSheet();
+      void refresh({ background: true });
     } catch (error) {
       setErr(error instanceof Error ? error.message : "Error al guardar");
     } finally {
@@ -96,174 +146,220 @@ export function QuickAddSheet() {
     setSaving(true);
     try {
       await fetch(`/api/expenses/${editingExpense.id}`, { method: "DELETE" });
-      await refresh();
+      dismissKeyboard();
       closeSheet();
+      void refresh({ background: true });
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Drawer.Root open={sheetOpen} onOpenChange={(open) => !open && closeSheet()}>
+    <Drawer.Root
+      open={sheetOpen}
+      repositionInputs={false}
+      onOpenChange={(open) => {
+        if (!open) {
+          dismissKeyboard();
+          closeSheet();
+        }
+      }}
+    >
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-50 bg-ink/30 backdrop-blur-[2px]" />
-        <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] w-full max-w-lg rounded-t-[28px] border-t border-border bg-surface px-5 pb-[calc(24px+env(safe-area-inset-bottom,0px))] pt-3 outline-none">
-          <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-border-strong" />
-          <Drawer.Title className="sr-only">
-            {editingExpense ? "Editar gasto" : "Nuevo gasto"}
-          </Drawer.Title>
-
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-[19px] font-medium tracking-[-0.015em] text-ink">
+        <Drawer.Content
+          style={{
+            bottom: keyboardOpen ? `${keyboardInset}px` : "0px",
+            maxHeight: maxHeightPx ? `${maxHeightPx}px` : "92dvh",
+          }}
+          className="fixed inset-x-0 z-50 mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border-t border-border bg-surface outline-none transition-[bottom,max-height] duration-150 ease-out"
+        >
+          {/* Header fijo */}
+          <div className="shrink-0 px-5 pb-3 pt-3">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-border-strong" />
+            <Drawer.Title className="sr-only">
               {editingExpense ? "Editar gasto" : "Nuevo gasto"}
-            </h2>
-            <div className="flex items-center gap-2">
-              <div className="flex rounded-full bg-surface-subtle p-1">
-                {(["UYU", "USD"] as const).map((cur) => (
+            </Drawer.Title>
+
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[19px] font-medium tracking-[-0.015em] text-ink">
+                {editingExpense ? "Editar gasto" : "Nuevo gasto"}
+              </h2>
+              <div className="flex items-center gap-2">
+                <div className="flex rounded-full bg-surface-subtle p-1">
+                  {(["UYU", "USD"] as const).map((cur) => (
+                    <button
+                      key={cur}
+                      type="button"
+                      onClick={() => setCurrency(cur)}
+                      className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                        currency === cur
+                          ? "bg-ink text-white"
+                          : "text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      {cur === "UYU" ? "$U" : "US$"}
+                    </button>
+                  ))}
+                </div>
+                {keyboardOpen && (
                   <button
-                    key={cur}
                     type="button"
-                    onClick={() => setCurrency(cur)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                      currency === cur
-                        ? "bg-ink text-white"
-                        : "text-ink-muted hover:text-ink"
-                    }`}
+                    onClick={dismissKeyboard}
+                    className="rounded-full bg-surface-subtle px-3 py-1.5 text-xs font-medium text-ios-blue"
                   >
-                    {cur === "UYU" ? "$U" : "US$"}
+                    Listo
                   </button>
-                ))}
+                )}
+                <button
+                  type="button"
+                  onClick={closeSheet}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-subtle text-ink-muted"
+                  aria-label="Cerrar"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={closeSheet}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-subtle text-ink-muted"
-                aria-label="Cerrar"
-              >
-                <X className="h-4 w-4" />
-              </button>
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto pb-2">
-            {/* Monto grande */}
-            <div className="rounded-[16px] bg-surface-subtle px-4 py-3">
-              <label className="block text-xs font-medium text-ink-muted">
-                Monto ({currency})
-              </label>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-2xl font-normal text-ink-muted">
-                  {currency === "USD" ? "US$" : "$U"}
-                </span>
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            {/* Cuerpo scrolleable */}
+            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 pb-3">
+              {/* Monto grande */}
+              <div className="rounded-[16px] bg-surface-subtle px-4 py-3">
+                <label className="block text-xs font-medium text-ink-muted">
+                  Monto ({currency})
+                </label>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="text-2xl font-normal text-ink-muted">
+                    {currency === "USD" ? "US$" : "$U"}
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    enterKeyHint="next"
+                    placeholder="0"
+                    value={amount}
+                    onFocus={handleFieldFocus}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className="tabular-nums w-full bg-transparent text-[36px] font-normal tracking-[-0.02em] text-ink outline-none placeholder:text-ink-muted/40"
+                  />
+                </div>
+              </div>
+
+              {/* Comercio / Concepto */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-ink-muted">
+                    ¿En qué se gastó?
+                  </label>
+                  <input
+                    type="text"
+                    enterKeyHint="done"
+                    placeholder="Ej: Devoto, Alfajor, Café..."
+                    value={merchant}
+                    onFocus={handleFieldFocus}
+                    onChange={(e) => setMerchant(e.target.value)}
+                    className="w-full rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5 text-ink outline-none focus:border-ink"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-ink-muted">
+                    Fecha
+                  </label>
+                  <input
+                    type="date"
+                    value={dateStr}
+                    onFocus={handleFieldFocus}
+                    onChange={(e) => setDateStr(e.target.value)}
+                    className="tabular-nums w-full rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5 text-ink outline-none focus:border-ink"
+                  />
+                </div>
+              </div>
+
+              {/* Chips de Categoría */}
+              <div>
+                <label className="mb-2 block text-xs font-medium text-ink-muted">
+                  Categoría
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((cat) => {
+                    const selected = categoryId === cat.id;
+                    return (
+                      <motion.button
+                        key={cat.id}
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() => setCategoryId(cat.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                          selected
+                            ? "border-ink bg-ink text-white"
+                            : "border-border bg-surface text-ink-secondary hover:bg-surface-subtle"
+                        }`}
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: cat.color }}
+                        />
+                        {cat.name}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Nota opcional */}
+              <div>
                 <input
                   type="text"
-                  inputMode="decimal"
-                  autoFocus={!editingExpense}
-                  placeholder="0"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="tabular-nums w-full bg-transparent text-[36px] font-normal tracking-[-0.02em] text-ink outline-none placeholder:text-ink-muted/40"
+                  enterKeyHint="done"
+                  placeholder="Nota opcional..."
+                  value={notes}
+                  onFocus={handleFieldFocus}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink"
                 />
               </div>
-            </div>
 
-            {/* Comercio / Concepto */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-ink-muted">
-                  ¿En qué se gastó?
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ej: Devoto, Alfajor, Café..."
-                  value={merchant}
-                  onChange={(e) => setMerchant(e.target.value)}
-                  className="w-full rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5 text-ink outline-none focus:border-ink"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-ink-muted">
-                  Fecha
-                </label>
-                <input
-                  type="date"
-                  value={dateStr}
-                  onChange={(e) => setDateStr(e.target.value)}
-                  className="tabular-nums w-full rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5 text-ink outline-none focus:border-ink"
-                />
-              </div>
-            </div>
-
-            {/* Chips de Categoría */}
-            <div>
-              <label className="mb-2 block text-xs font-medium text-ink-muted">
-                Categoría
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {categories.map((cat) => {
-                  const selected = categoryId === cat.id;
-                  return (
-                    <motion.button
-                      key={cat.id}
-                      type="button"
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => setCategoryId(cat.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                        selected
-                          ? "border-ink bg-ink text-white"
-                          : "border-border bg-surface text-ink-secondary hover:bg-surface-subtle"
-                      }`}
-                    >
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: cat.color }}
-                      />
-                      {cat.name}
-                    </motion.button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Nota opcional */}
-            <div>
-              <input
-                type="text"
-                placeholder="Nota opcional..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink"
-              />
-            </div>
-
-            {err && (
-              <p className="rounded-[12px] bg-ember/10 px-3 py-2 text-xs font-medium text-ember">
-                {err}
-              </p>
-            )}
-
-            <div className="flex items-center gap-2 pt-1">
-              {editingExpense && (
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.97 }}
-                  disabled={saving}
-                  onClick={handleDelete}
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border text-ember hover:bg-ember/10"
-                  aria-label="Eliminar gasto"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </motion.button>
+              {err && (
+                <p className="rounded-[12px] bg-ember/10 px-3 py-2 text-xs font-medium text-ember">
+                  {err}
+                </p>
               )}
-              <motion.button
-                type="submit"
-                whileTap={{ scale: 0.98 }}
-                disabled={saving}
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink px-6 text-[15px] font-medium text-white disabled:opacity-60"
-              >
-                <Check className="h-4 w-4" />
-                {saving ? "Guardando..." : editingExpense ? "Guardar cambios" : "Guardar gasto"}
-              </motion.button>
+            </div>
+
+            {/* Footer fijo sobre el teclado */}
+            <div
+              className={`shrink-0 border-t border-border/70 bg-surface px-5 pt-3 ${
+                keyboardOpen
+                  ? "pb-3"
+                  : "pb-[calc(20px+env(safe-area-inset-bottom,0px))]"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {editingExpense && (
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    disabled={saving}
+                    onClick={handleDelete}
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border text-ember hover:bg-ember/10"
+                    aria-label="Eliminar gasto"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </motion.button>
+                )}
+                <motion.button
+                  type="submit"
+                  whileTap={{ scale: 0.98 }}
+                  disabled={saving}
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink px-6 text-[15px] font-medium text-white disabled:opacity-60"
+                >
+                  <Check className="h-4 w-4" />
+                  {saving ? "Guardando..." : editingExpense ? "Guardar cambios" : "Guardar gasto"}
+                </motion.button>
+              </div>
             </div>
           </form>
         </Drawer.Content>
