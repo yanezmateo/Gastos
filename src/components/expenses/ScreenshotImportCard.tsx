@@ -44,6 +44,26 @@ interface ParseApiItem {
 
 const MAX_IMAGES = 6;
 
+async function parseJsonResponse<T>(res: Response): Promise<T | null> {
+  const text = await res.text();
+  if (!text.trim()) return null;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+function getFallbackHttpError(status: number): string {
+  if (status === 504) {
+    return "El análisis tardó demasiado. Probá subiendo menos capturas a la vez (1 o 2).";
+  }
+  if (status === 413) {
+    return "Las imágenes pesaban demasiado. Probá subiendo menos capturas juntas.";
+  }
+  return `El servidor respondió con un error inesperado (código ${status}).`;
+}
+
 async function compressImageToDataUrl(file: File): Promise<string> {
   const objectUrl = URL.createObjectURL(file);
   try {
@@ -54,8 +74,8 @@ async function compressImageToDataUrl(file: File): Promise<string> {
       el.src = objectUrl;
     });
 
-    const maxWidth = 1600;
-    const maxHeight = 2800;
+    const maxWidth = 1200;
+    const maxHeight = 2200;
     const scale = Math.min(1, maxWidth / img.width, maxHeight / img.height);
     const width = Math.max(1, Math.round(img.width * scale));
     const height = Math.max(1, Math.round(img.height * scale));
@@ -67,7 +87,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
     if (!ctx) throw new Error("No se pudo procesar la imagen");
     ctx.drawImage(img, 0, 0, width, height);
 
-    return canvas.toDataURL("image/jpeg", 0.85);
+    return canvas.toDataURL("image/jpeg", 0.82);
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
@@ -148,12 +168,16 @@ export function ScreenshotImportCard() {
         }),
       });
 
-      const data = (await res.json()) as {
+      const data = await parseJsonResponse<{
         ok?: boolean;
         error?: string;
         detectedMonthStart?: string | null;
         items?: ParseApiItem[];
-      };
+      }>(res);
+
+      if (!data) {
+        throw new Error(getFallbackHttpError(res.status));
+      }
 
       if (!res.ok || !data.ok) {
         throw new Error(data.error || "No se pudieron analizar las capturas.");
@@ -252,7 +276,14 @@ export function ScreenshotImportCard() {
         body: JSON.stringify({ items: payloadItems }),
       });
 
-      const data = (await res.json()) as { ok?: boolean; insertedCount?: number; error?: string };
+      const data = await parseJsonResponse<{
+        ok?: boolean;
+        insertedCount?: number;
+        error?: string;
+      }>(res);
+      if (!data) {
+        throw new Error(getFallbackHttpError(res.status));
+      }
       if (!res.ok || !data.ok) {
         throw new Error(data.error || "No se pudieron guardar los gastos.");
       }

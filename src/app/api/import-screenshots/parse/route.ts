@@ -7,7 +7,7 @@ import { cleanMerchantName, normalizeMerchant } from "@/lib/apple-pay-parser";
 import { getCurrentMonthKey, isValidMonthKey, shiftMonthKey } from "@/lib/formatters";
 import { getUserCategories } from "@/lib/recurring";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const MAX_IMAGES = 6;
 const MAX_DATA_URL_LENGTH = 3_000_000;
@@ -204,20 +204,34 @@ export async function POST(request: Request) {
     let lastModelError: unknown = null;
 
     for (const modelId of candidateModels) {
+      const startedAt = Date.now();
       try {
         const res = await generateText({
           model: google(modelId),
           output: Output.object({ schema: ExtractionResponseSchema }),
           instructions,
           messages,
+          maxRetries: 0,
+          abortSignal: AbortSignal.timeout(45_000),
+          providerOptions: {
+            google: {
+              thinkingConfig: { thinkingLevel: "low" as const },
+              mediaResolution: "MEDIA_RESOLUTION_MEDIUM" as const,
+            },
+          },
         });
         output = res.output;
         usedModel = modelId;
         lastModelError = null;
+        console.log("[import-screenshots/parse]", {
+          modelId,
+          ms: Date.now() - startedAt,
+          count: res.output?.expenses?.length ?? 0,
+        });
         break;
       } catch (err) {
         lastModelError = err;
-        console.warn(`Gemini model ${modelId} failed, trying fallback if available:`, err);
+        console.warn(`Gemini model ${modelId} failed after ${Date.now() - startedAt}ms, trying fallback if available:`, err);
       }
     }
 
