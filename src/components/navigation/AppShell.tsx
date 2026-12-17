@@ -162,7 +162,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
 
       {/* Barra de navegacion inferior flotante estilo iOS (Mobile) */}
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-40 flex justify-center px-4 md:hidden">
-        <nav className="ios-frosted shadow-floating-bar pointer-events-auto flex h-16 w-full max-w-md items-center justify-around rounded-full px-2">
+        <nav className="ios-frosted shadow-floating-bar pointer-events-auto flex h-16 w-full max-w-md items-center gap-1 rounded-full px-2">
           {NAV_ITEMS.slice(0, 2).map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.href;
@@ -171,13 +171,13 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
                 key={item.href}
                 type="button"
                 onClick={() => navigateTab(item.href)}
-                className="relative flex h-12 w-16 flex-col items-center justify-center gap-0.5 rounded-full"
+                className="relative flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1"
               >
                 {active && (
                   <motion.span
                     layoutId="ios-tab-pill"
                     transition={{ type: "spring", stiffness: 520, damping: 36, mass: 0.7 }}
-                    className="absolute inset-x-1 inset-y-1 rounded-full bg-surface"
+                    className="absolute inset-0 rounded-full bg-ink/[0.09] ring-1 ring-ink/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]"
                   />
                 )}
                 <Icon
@@ -186,7 +186,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
                   }`}
                 />
                 <span
-                  className={`relative z-10 text-[10px] font-medium ${
+                  className={`relative z-10 whitespace-nowrap text-[10px] font-medium ${
                     active ? "text-ink" : "text-ink-muted"
                   }`}
                 >
@@ -202,7 +202,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
             whileTap={{ scale: 0.92 }}
             onClick={openCreateSheet}
             aria-label="Nuevo gasto"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink text-white shadow-sm"
+            className="mx-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink text-white shadow-[0_4px_14px_rgba(25,26,23,0.22)]"
           >
             <Plus className="h-5 w-5" />
           </motion.button>
@@ -215,13 +215,13 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
                 key={item.href}
                 type="button"
                 onClick={() => navigateTab(item.href)}
-                className="relative flex h-12 w-16 flex-col items-center justify-center gap-0.5 rounded-full"
+                className="relative flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1"
               >
                 {active && (
                   <motion.span
                     layoutId="ios-tab-pill"
                     transition={{ type: "spring", stiffness: 520, damping: 36, mass: 0.7 }}
-                    className="absolute inset-x-1 inset-y-1 rounded-full bg-surface"
+                    className="absolute inset-0 rounded-full bg-ink/[0.09] ring-1 ring-ink/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]"
                   />
                 )}
                 <Icon
@@ -230,7 +230,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
                   }`}
                 />
                 <span
-                  className={`relative z-10 text-[10px] font-medium ${
+                  className={`relative z-10 whitespace-nowrap text-[10px] font-medium ${
                     active ? "text-ink" : "text-ink-muted"
                   }`}
                 >

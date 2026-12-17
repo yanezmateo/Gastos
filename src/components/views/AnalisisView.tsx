@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { Sparkles } from "lucide-react";
 import { useApp } from "@/components/AppContext";
+import { cardItemVariants, staggerContainerVariants } from "@/components/ui/MotionStagger";
 import { InteractiveDonut, type DonutSlice } from "@/components/charts/InteractiveDonut";
 import { formatMoney } from "@/lib/formatters";
 import type { Currency } from "@/lib/types";
@@ -64,9 +65,14 @@ export function AnalisisView() {
   if (!summary) return null;
 
   return (
-    <div className="space-y-4">
+    <motion.div
+      variants={staggerContainerVariants}
+      initial="hidden"
+      animate="visible"
+      className="space-y-4"
+    >
       {/* Toggle UYU | USD */}
-      <div className="flex items-center justify-between">
+      <motion.div variants={cardItemVariants} className="flex items-center justify-between">
         <div>
           <h2 className="hidden text-[26px] font-normal tracking-[-0.02em] text-ink md:block">
             Análisis mensual
@@ -90,11 +96,14 @@ export function AnalisisView() {
             </button>
           ))}
         </div>
-      </div>
+      </motion.div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Torta interactiva */}
-        <section className="rounded-[24px] border border-border bg-surface p-5 md:p-6 lg:col-span-7">
+        <motion.section
+          variants={cardItemVariants}
+          className="rounded-[24px] border border-border bg-surface p-5 md:p-6 lg:col-span-7"
+        >
           <h3 className="mb-4 text-[17px] font-medium text-ink">
             Distribución por categoría ({currency})
           </h3>
@@ -103,12 +112,18 @@ export function AnalisisView() {
             currency={currency}
             salaryUYU={summary.salaryUYU}
           />
-        </section>
+        </motion.section>
 
         {/* Columna derecha: Evolucion + Hormiga + Top comercios */}
-        <div className="space-y-4 lg:col-span-5">
+        <motion.div
+          variants={staggerContainerVariants}
+          className="space-y-4 lg:col-span-5"
+        >
           {/* Evolucion 6 meses */}
-          <section className="rounded-[24px] border border-border bg-surface p-5">
+          <motion.section
+            variants={cardItemVariants}
+            className="rounded-[24px] border border-border bg-surface p-5"
+          >
             <h3 className="mb-4 text-[17px] font-medium text-ink">
               Últimos 6 meses ({currency})
             </h3>
@@ -161,11 +176,14 @@ export function AnalisisView() {
                 </span>
               </div>
             )}
-          </section>
+          </motion.section>
 
           {/* Indicador Innecesario */}
           {currency === "UYU" && (
-            <section className="rounded-[24px] border border-border bg-surface p-5">
+            <motion.section
+              variants={cardItemVariants}
+              className="rounded-[24px] border border-border bg-surface p-5"
+            >
               <div className="flex items-center gap-2 text-ember">
                 <Sparkles className="h-4 w-4" />
                 <h3 className="text-sm font-medium text-ink">
@@ -181,11 +199,14 @@ export function AnalisisView() {
                   ? ` · representa ${Math.round((summary.totals.unnecessaryUYU / summary.salaryUYU) * 100)}% del sueldo`
                   : ""}
               </p>
-            </section>
+            </motion.section>
           )}
 
           {/* Top Comercios */}
-          <section className="rounded-[24px] border border-border bg-surface p-5">
+          <motion.section
+            variants={cardItemVariants}
+            className="rounded-[24px] border border-border bg-surface p-5"
+          >
             <h3 className="mb-3 text-[17px] font-medium text-ink">
               Mayores consumos ({currency})
             </h3>
@@ -211,9 +232,9 @@ export function AnalisisView() {
                 ))}
               </div>
             )}
-          </section>
-        </div>
+          </motion.section>
+        </motion.div>
       </div>
-    </div>
+    </motion.div>
   );
 }

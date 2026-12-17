@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import { motion } from "motion/react";
 import { ArrowUpRight, CreditCard, DollarSign, Repeat, Sparkles, Tag } from "lucide-react";
 import { useApp } from "@/components/AppContext";
+import { cardItemVariants, staggerContainerVariants } from "@/components/ui/MotionStagger";
 import { formatMoney, formatShortDate } from "@/lib/formatters";
 
 export function InicioView() {
@@ -45,14 +46,20 @@ export function InicioView() {
   const usdCount = summary.expenses.filter((e) => e.currency === "USD").length;
 
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-5">
+    <motion.div
+      variants={staggerContainerVariants}
+      initial="hidden"
+      animate="visible"
+      className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-5"
+    >
       {/* Columna izquierda: Hero Disponible + Par USD/Hormiga + Bandeja Apple Pay */}
-      <div className="space-y-3 lg:col-span-7 lg:space-y-4">
+      <motion.div
+        variants={staggerContainerVariants}
+        className="space-y-3 lg:col-span-7 lg:space-y-4"
+      >
         {/* Hero Balance Card UYU */}
         <motion.section
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.18, ease: "easeOut" }}
+          variants={cardItemVariants}
           className="rounded-[24px] border border-border bg-surface p-5 md:p-7"
         >
           <div className="flex items-center justify-between gap-2">
@@ -96,7 +103,10 @@ export function InicioView() {
 
         {/* Par secundario de igual jerarquia: En dolares + Gastos hormiga */}
         <div className="grid grid-cols-2 gap-3">
-          <section className="flex flex-col justify-between gap-3 rounded-[22px] border border-border bg-surface p-4">
+          <motion.section
+            variants={cardItemVariants}
+            className="flex flex-col justify-between gap-3 rounded-[22px] border border-border bg-surface p-4"
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-sage/30 text-ink">
                 <DollarSign className="h-4 w-4" />
@@ -114,9 +124,12 @@ export function InicioView() {
             <p className="tabular-nums text-[11px] text-ink-muted">
               {usdCount} {usdCount === 1 ? "cargo" : "cargos"}
             </p>
-          </section>
+          </motion.section>
 
-          <section className="flex flex-col justify-between gap-3 rounded-[22px] border border-border bg-surface p-4">
+          <motion.section
+            variants={cardItemVariants}
+            className="flex flex-col justify-between gap-3 rounded-[22px] border border-border bg-surface p-4"
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-ember/12 text-ember">
                 <Sparkles className="h-4 w-4" />
@@ -134,12 +147,15 @@ export function InicioView() {
             <p className="tabular-nums text-[11px] text-ink-muted">
               {totals.unnecessaryCount} {totals.unnecessaryCount === 1 ? "compra" : "compras"}
             </p>
-          </section>
+          </motion.section>
         </div>
 
         {/* Bandeja rápida Sin categorizar (Apple Pay nuevo) */}
         {uncategorized.length > 0 && (
-          <section className="rounded-[24px] border border-ember/40 bg-surface p-5">
+          <motion.section
+            variants={cardItemVariants}
+            className="rounded-[24px] border border-ember/40 bg-surface p-5"
+          >
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full bg-ember" />
@@ -179,13 +195,19 @@ export function InicioView() {
                 </div>
               ))}
             </div>
-          </section>
+          </motion.section>
         )}
-      </div>
+      </motion.div>
 
       {/* Columna derecha: Últimos movimientos */}
-      <div className="space-y-3 lg:col-span-5 lg:space-y-4">
-        <section className="rounded-[24px] border border-border bg-surface p-5">
+      <motion.div
+        variants={staggerContainerVariants}
+        className="space-y-3 lg:col-span-5 lg:space-y-4"
+      >
+        <motion.section
+          variants={cardItemVariants}
+          className="rounded-[24px] border border-border bg-surface p-5"
+        >
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-[17px] font-medium tracking-[-0.015em] text-ink">
               Últimos movimientos
@@ -245,8 +267,8 @@ export function InicioView() {
               })}
             </div>
           )}
-        </section>
-      </div>
-    </div>
+        </motion.section>
+      </motion.div>
+    </motion.div>
   );
 }

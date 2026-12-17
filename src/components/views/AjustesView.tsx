@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useApp, type TokenMeta } from "@/components/AppContext";
+import { cardItemVariants, staggerContainerVariants } from "@/components/ui/MotionStagger";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney, getCurrentMonthKey } from "@/lib/formatters";
 import type { Currency } from "@/lib/types";
@@ -211,11 +212,22 @@ export function AjustesView() {
       : "/api/webhooks/apple-pay";
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+    <motion.div
+      variants={staggerContainerVariants}
+      initial="hidden"
+      animate="visible"
+      className="grid grid-cols-1 gap-4 lg:grid-cols-12"
+    >
       {/* Columna izquierda: Sueldo + Gastos fijos */}
-      <div className="space-y-4 lg:col-span-6">
+      <motion.div
+        variants={staggerContainerVariants}
+        className="space-y-4 lg:col-span-6"
+      >
         {/* Sueldo mensual */}
-        <section className="rounded-[24px] border border-border bg-surface p-5 md:p-6">
+        <motion.section
+          variants={cardItemVariants}
+          className="rounded-[24px] border border-border bg-surface p-5 md:p-6"
+        >
           <h2 className="text-[18px] font-medium text-ink">Sueldo mensual (UYU)</h2>
           <p className="mt-0.5 text-xs text-ink-muted">
             Al cambiar el sueldo, se aplica desde el mes que elijas hacia adelante sin tocar meses pasados.
@@ -274,10 +286,13 @@ export function AjustesView() {
               </motion.button>
             </div>
           </form>
-        </section>
+        </motion.section>
 
         {/* Gastos fijos y suscripciones */}
-        <section className="rounded-[24px] border border-border bg-surface p-5 md:p-6">
+        <motion.section
+          variants={cardItemVariants}
+          className="rounded-[24px] border border-border bg-surface p-5 md:p-6"
+        >
           <h2 className="text-[18px] font-medium text-ink">Suscripciones y gastos fijos</h2>
           <p className="mt-0.5 text-xs text-ink-muted">
             Se generan automáticamente todos los meses (alquiler, HBO, Netflix, psicóloga, medicamentos).
@@ -384,13 +399,19 @@ export function AjustesView() {
               ))
             )}
           </div>
-        </section>
-      </div>
+        </motion.section>
+      </motion.div>
 
       {/* Columna derecha: Apple Pay + Categorías + Cuenta */}
-      <div className="space-y-4 lg:col-span-6">
+      <motion.div
+        variants={staggerContainerVariants}
+        className="space-y-4 lg:col-span-6"
+      >
         {/* Integracion Apple Pay */}
-        <section className="rounded-[24px] border border-border bg-surface p-5 md:p-6">
+        <motion.section
+          variants={cardItemVariants}
+          className="rounded-[24px] border border-border bg-surface p-5 md:p-6"
+        >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-sage/40 text-ink">
@@ -478,10 +499,13 @@ export function AjustesView() {
             <li>2. Acción <strong>Obtener contenido de URL</strong> (<code>POST</code> JSON con campos <code>token</code>, <code>amount</code>, <code>merchant</code> y <code>card</code>).</li>
             <li>3. Disparador <strong>Wallet</strong>: marcar <em>Ejecutar de inmediato</em> y desactivar <em>Notificar al ejecutar</em>.</li>
           </ol>
-        </section>
+        </motion.section>
 
         {/* Categorias */}
-        <section className="rounded-[24px] border border-border bg-surface p-5 md:p-6">
+        <motion.section
+          variants={cardItemVariants}
+          className="rounded-[24px] border border-border bg-surface p-5 md:p-6"
+        >
           <h2 className="text-[18px] font-medium text-ink">Categorías</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {summary.categories.map((cat) => (
@@ -521,10 +545,13 @@ export function AjustesView() {
               Crear
             </button>
           </form>
-        </section>
+        </motion.section>
 
         {/* Sesion */}
-        <section className="flex items-center justify-between rounded-[24px] border border-border bg-surface p-5">
+        <motion.section
+          variants={cardItemVariants}
+          className="flex items-center justify-between rounded-[24px] border border-border bg-surface p-5"
+        >
           <div>
             <p className="text-sm font-medium text-ink">
               {summary.profile?.display_name || "Tu cuenta"}
@@ -539,8 +566,8 @@ export function AjustesView() {
             <LogOut className="h-3.5 w-3.5" />
             Cerrar sesión
           </button>
-        </section>
-      </div>
-    </div>
+        </motion.section>
+      </motion.div>
+    </motion.div>
   );
 }

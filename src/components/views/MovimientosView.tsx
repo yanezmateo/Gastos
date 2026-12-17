@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { CreditCard, Download, Pencil, Repeat, Search, Tag } from "lucide-react";
 import { useApp } from "@/components/AppContext";
+import { cardItemVariants, staggerContainerVariants } from "@/components/ui/MotionStagger";
 import { exportMonthToXlsx } from "@/lib/export-xlsx";
 import {
   formatDayHeader,
@@ -84,9 +85,17 @@ export function MovimientosView() {
   if (!summary) return null;
 
   return (
-    <div className="space-y-4">
+    <motion.div
+      variants={staggerContainerVariants}
+      initial="hidden"
+      animate="visible"
+      className="space-y-4"
+    >
       {/* Barra superior: busqueda, filtros y exportar Excel */}
-      <section className="rounded-[24px] border border-border bg-surface p-4 md:p-5">
+      <motion.section
+        variants={cardItemVariants}
+        className="rounded-[24px] border border-border bg-surface p-4 md:p-5"
+      >
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
@@ -170,19 +179,23 @@ export function MovimientosView() {
             )}
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {filtered.length === 0 ? (
-        <div className="rounded-[24px] border border-border bg-surface px-6 py-12 text-center text-sm text-ink-muted">
+        <motion.div
+          variants={cardItemVariants}
+          className="rounded-[24px] border border-border bg-surface px-6 py-12 text-center text-sm text-ink-muted"
+        >
           No hay movimientos que coincidan con esos filtros.
-        </div>
+        </motion.div>
       ) : (
         <>
           {/* Vista Mobile: cajitas agrupadas por día */}
           <div className="space-y-3 md:hidden">
             {groupedByDay.map((group) => (
-              <div
+              <motion.div
                 key={group.label}
+                variants={cardItemVariants}
                 className="rounded-[20px] border border-border bg-surface px-4 py-3"
               >
                 <p className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-muted">
@@ -227,12 +240,15 @@ export function MovimientosView() {
                     );
                   })}
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
 
           {/* Vista Desktop (PC): planilla contable amplia */}
-          <div className="hidden overflow-hidden rounded-[24px] border border-border bg-surface md:block">
+          <motion.div
+            variants={cardItemVariants}
+            className="hidden overflow-hidden rounded-[24px] border border-border bg-surface md:block"
+          >
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
@@ -317,9 +333,9 @@ export function MovimientosView() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </motion.div>
         </>
       )}
-    </div>
+    </motion.div>
   );
 }
