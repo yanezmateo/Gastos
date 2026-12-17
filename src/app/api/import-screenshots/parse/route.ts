@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -139,43 +140,92 @@ export async function POST(request: Request) {
         .lte("month_key", nextMonth),
     ]);
 
+    const apiKey = (
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+      process.env.GEMINI_API_KEY ||
+      ""
+    ).trim();
+
+    if (!apiKey) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Falta configurar GOOGLE_GENERATIVE_AI_API_KEY en Vercel (Settings → Environment Variables).",
+        },
+        { status: 500 },
+      );
+    }
+
+    const google = createGoogleGenerativeAI({ apiKey });
+    const primaryModel = (process.env.GEMINI_MODEL || "gemini-4-hydrogen").trim();
+    const candidateModels =
+      primaryModel === "gemini-3.8-flash"
+        ? [primaryModel]
+        : [primaryModel, "gemini-3.8-flash"];
+
     const todayDate = getTodayUruguayDate();
     const categoryGuide = categories.map((c) => `- "${c.slug}": ${c.name}`).join("\n");
 
-    const { output } = await generateText({
-      model: "google/gemini-4-hydrogen",
-      output: Output.object({ schema: ExtractionResponseSchema }),
-      instructions: [
-        "Sos un extractor financiero preciso para capturas de pantalla bancarias de Uruguay (especialmente Banco Itaú Uruguay: app móvil y web, tarjeta de crédito/débito y cuenta).",
-        `Fecha de hoy en Uruguay: ${todayDate}. Mes objetivo activo: ${monthKey} (inicio de mes ${monthKey}).`,
-        "Tu tarea es leer TODAS las capturas adjuntas y extraer únicamente los GASTOS / COMPRAS reales.",
-        "",
-        "Reglas estrictas:",
-        "1. Encabezados de fecha y compras por día: detectá encabezados de sección como 'Hoy', 'Ayer', '17 dic', '15 de diciembre', '03/12', '03/12/2026', etc., y asignale la fecha YYYY-MM-DD correcta a CADA compra debajo de ese encabezado. Si solo dice día y mes (ej '12 dic' o '05/12'), inferí el año usando la fecha de hoy.",
-        "2. Inicio de mes: si en la captura se ve el período o mes de los movimientos, devolvé detected_month_start como YYYY-MM-01; igual extraé todas las compras visibles con su fecha real YYYY-MM-DD (incluso si alguna es de otro mes).",
-        "3. Montos y monedas de Uruguay: '1.250,50' -> 1250.5; '$ 450' / '$U 450' / '-$ 450' -> 450 en currency 'UYU'; 'U$S 14,99' / 'US$ 14.99' / 'USD 14,99' -> 14.99 en currency 'USD'. El monto siempre debe ser positivo.",
-        "4. IGNORAR lo que NO es un gasto: ingresos/depósitos ('+ $ ...'), acreditación de sueldo, transferencias recibidas, 'Pago de tarjeta' / 'Pago tarjeta de crédito' / 'Pago resumen', devoluciones/anulaciones, saldos ('Saldo disponible', 'Total a pagar', 'Límite disponible') y totales parciales de cabecera.",
-        "5. Comercios: conservá el texto exacto en merchant_raw y limpiá el nombre en merchant_clean (sin prefijos como MERPAGO*, MP*, POS, PAY*, SUMUP*, PEDIDOSYA* y con capitalización natural).",
-        "6. Categorías disponibles del usuario (usá el slug exacto en category_slug, o null si no es claro):\n" + categoryGuide,
-        "7. Si una compra aparece repetida entre dos capturas solapadas (mismo día, comercio y monto), incluila una sola vez.",
-      ].join("\n"),
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: `Extraé los gastos de estas ${parsedImages.length} captura(s). Mes activo de referencia: ${monthKey}.`,
-            },
-            ...parsedImages.map((img) => ({
-              type: "file" as const,
-              mediaType: img.mediaType,
-              data: img.base64,
-            })),
-          ],
-        },
-      ],
-    });
+    const instructions = [
+      "Sos un extractor financiero preciso para capturas de pantalla bancarias de Uruguay (especialmente Banco Itaú Uruguay: app móvil y web, tarjeta de crédito/débito y cuenta).",
+      `Fecha de hoy en Uruguay: ${todayDate}. Mes objetivo activo: ${monthKey} (inicio de mes ${monthKey}).`,
+      "Tu tarea es leer TODAS las capturas adjuntas y extraer únicamente los GASTOS / COMPRAS reales.",
+      "",
+      "Reglas estrictas:",
+      "1. Encabezados de fecha y compras por día: detectá encabezados de sección como 'Hoy', 'Ayer', '17 dic', '15 de diciembre', '03/12', '03/12/2026', etc., y asignale la fecha YYYY-MM-DD correcta a CADA compra debajo de ese encabezado. Si solo dice día y mes (ej '12 dic' o '05/12'), inferí el año usando la fecha de hoy.",
+      "2. Inicio de mes: si en la captura se ve el período o mes de los movimientos, devolvé detected_month_start como YYYY-MM-01; igual extraé todas las compras visibles con su fecha real YYYY-MM-DD (incluso si alguna es de otro mes).",
+      "3. Montos y monedas de Uruguay: '1.250,50' -> 1250.5; '$ 450' / '$U 450' / '-$ 450' -> 450 en currency 'UYU'; 'U$S 14,99' / 'US$ 14.99' / 'USD 14,99' -> 14.99 en currency 'USD'. El monto siempre debe ser positivo.",
+      "4. IGNORAR lo que NO es un gasto: ingresos/depósitos ('+ $ ...'), acreditación de sueldo, transferencias recibidas, 'Pago de tarjeta' / 'Pago tarjeta de crédito' / 'Pago resumen', devoluciones/anulaciones, saldos ('Saldo disponible', 'Total a pagar', 'Límite disponible') y totales parciales de cabecera.",
+      "5. Comercios: conservá el texto exacto en merchant_raw y limpiá el nombre en merchant_clean (sin prefijos como MERPAGO*, MP*, POS, PAY*, SUMUP*, PEDIDOSYA* y con capitalización natural).",
+      "6. Categorías disponibles del usuario (usá el slug exacto en category_slug, o null si no es claro):\n" + categoryGuide,
+      "7. Si una compra aparece repetida entre dos capturas solapadas (mismo día, comercio y monto), incluila una sola vez.",
+    ].join("\n");
+
+    const messages = [
+      {
+        role: "user" as const,
+        content: [
+          {
+            type: "text" as const,
+            text: `Extraé los gastos de estas ${parsedImages.length} captura(s). Mes activo de referencia: ${monthKey}.`,
+          },
+          ...parsedImages.map((img) => ({
+            type: "file" as const,
+            mediaType: img.mediaType,
+            data: img.base64,
+          })),
+        ],
+      },
+    ];
+
+    let output: z.infer<typeof ExtractionResponseSchema> | undefined;
+    let usedModel = primaryModel;
+    let lastModelError: unknown = null;
+
+    for (const modelId of candidateModels) {
+      try {
+        const res = await generateText({
+          model: google(modelId),
+          output: Output.object({ schema: ExtractionResponseSchema }),
+          instructions,
+          messages,
+        });
+        output = res.output;
+        usedModel = modelId;
+        lastModelError = null;
+        break;
+      } catch (err) {
+        lastModelError = err;
+        console.warn(`Gemini model ${modelId} failed, trying fallback if available:`, err);
+      }
+    }
+
+    if (!output) {
+      throw lastModelError instanceof Error
+        ? lastModelError
+        : new Error("No se obtuvo respuesta válida de Gemini");
+    }
 
     const catBySlugOrName = new Map<string, string>();
     for (const c of categories) {
@@ -286,6 +336,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
+      model: usedModel,
       monthKey,
       detectedMonthStart,
       items,
