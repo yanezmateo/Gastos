@@ -284,7 +284,7 @@ export function QuickAddSheet() {
                 </label>
                 <div className="mt-1 flex items-baseline gap-2">
                   <span
-                    className={`text-2xl font-normal ${
+                    className={`shrink-0 whitespace-nowrap text-2xl font-normal ${
                       entryType === "income" ? "text-[#265c44]" : "text-ink-muted"
                     }`}
                   >
@@ -299,7 +299,7 @@ export function QuickAddSheet() {
                     value={amount}
                     onFocus={handleFieldFocus}
                     onChange={(e) => setAmount(e.target.value)}
-                    className="tabular-nums w-full bg-transparent text-[36px] font-normal tracking-[-0.02em] text-ink outline-none placeholder:text-ink-muted/40"
+                    className="tabular-nums min-w-0 flex-1 bg-transparent text-[36px] font-normal tracking-[-0.02em] text-ink outline-none placeholder:text-ink-muted/40"
                   />
                 </div>
               </div>
@@ -315,7 +315,7 @@ export function QuickAddSheet() {
                     enterKeyHint="done"
                     placeholder={
                       entryType === "income"
-                        ? "Ej: Papá, Bono, Aguinaldo, Venta..."
+                        ? "Ej: Transferencia, Bono, Aguinaldo, Venta..."
                         : "Ej: Devoto, Alfajor, Café..."
                     }
                     value={merchant}

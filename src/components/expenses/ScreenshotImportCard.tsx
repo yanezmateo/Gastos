@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { Check, ImagePlus, Loader2, Sparkles, Upload, X } from "lucide-react";
 import { useApp } from "@/components/AppContext";
@@ -100,6 +100,7 @@ export function ScreenshotImportCard() {
   const [images, setImages] = useState<SelectedImage[]>([]);
   const [onlyCurrentMonth, setOnlyCurrentMonth] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [committing, setCommitting] = useState(false);
   const [rows, setRows] = useState<ParsedExpenseRow[]>([]);
   const [detectedMonthStart, setDetectedMonthStart] = useState<string | null>(null);
@@ -109,6 +110,19 @@ export function ScreenshotImportCard() {
   const selectedCount = useMemo(() => rows.filter((r) => r.checked).length, [rows]);
   const duplicateCount = useMemo(() => rows.filter((r) => r.isDuplicate).length, [rows]);
   const outsideMonthCount = useMemo(() => rows.filter((r) => r.outsideMonth).length, [rows]);
+
+  useEffect(() => {
+    if (!analyzing) return;
+    setProgress(12);
+    const interval = window.setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 90) return 90;
+        const step = Math.max(1.5, (90 - prev) * 0.14);
+        return Math.min(90, prev + step);
+      });
+    }, 400);
+    return () => window.clearInterval(interval);
+  }, [analyzing]);
 
   async function handleFilesSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -183,6 +197,7 @@ export function ScreenshotImportCard() {
         throw new Error(data.error || "No se pudieron analizar las capturas.");
       }
 
+      setProgress(100);
       const parsedItems = data.items ?? [];
       setDetectedMonthStart(data.detectedMonthStart ?? null);
 
@@ -212,6 +227,7 @@ export function ScreenshotImportCard() {
       setErrorMsg(err instanceof Error ? err.message : "Error analizando capturas");
     } finally {
       setAnalyzing(false);
+      setProgress(0);
     }
   }
 
@@ -409,6 +425,31 @@ export function ScreenshotImportCard() {
               </>
             )}
           </motion.button>
+        )}
+
+        {images.length > 0 && analyzing && (
+          <div className="space-y-1.5 pt-1">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
+              <motion.div
+                className="h-full rounded-full bg-ink"
+                initial={{ width: "8%" }}
+                animate={{ width: `${Math.round(progress)}%` }}
+                transition={{ duration: 0.3, ease: "easeOut" }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-ink-muted">
+              <span>
+                {progress < 35
+                  ? "Subiendo capturas..."
+                  : progress < 72
+                    ? "Leyendo movimientos con Gemini 4..."
+                    : "Organizando fechas y categorías..."}
+              </span>
+              <span className="tabular-nums font-medium text-ink">
+                {Math.round(progress)}%
+              </span>
+            </div>
+          </div>
         )}
       </div>
 
