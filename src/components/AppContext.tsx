@@ -291,6 +291,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         let unnecessaryCount = 0;
         let uncategorizedCount = 0;
         for (const e of nextExpenses) {
+          if (e.entry_type === "income") continue;
           if (!e.category_id) uncategorizedCount += 1;
           else if (unnecessaryIds.has(e.category_id)) {
             if (e.currency === "UYU") unnecessaryUYU += Number(e.amount);

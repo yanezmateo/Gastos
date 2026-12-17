@@ -25,6 +25,7 @@ export async function PATCH(
     notes?: string | null;
     occurred_at?: string;
     learn_merchant?: boolean;
+    entry_type?: "expense" | "income";
   };
 
   const updates: Record<string, unknown> = {
@@ -45,6 +46,13 @@ export async function PATCH(
 
   if (body.category_id !== undefined) {
     updates.category_id = body.category_id || null;
+  }
+
+  if (body.entry_type === "income" || body.entry_type === "expense") {
+    updates.entry_type = body.entry_type;
+    if (body.entry_type === "income") {
+      updates.category_id = null;
+    }
   }
 
   if (body.merchant_clean !== undefined) {
@@ -78,6 +86,7 @@ export async function PATCH(
   // Aprender regla del comercio si se asigno categoria y tiene normalized_merchant
   if (
     body.learn_merchant !== false &&
+    updated.entry_type !== "income" &&
     updated.category_id &&
     updated.normalized_merchant &&
     updated.source === "apple_pay"

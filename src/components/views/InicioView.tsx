@@ -2,7 +2,7 @@
 
 import React, { useMemo } from "react";
 import { motion } from "motion/react";
-import { ArrowUpRight, CreditCard, DollarSign, Repeat, Sparkles, Tag } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CreditCard, DollarSign, Repeat, Sparkles, Tag } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { cardItemVariants, staggerContainerVariants } from "@/components/ui/MotionStagger";
 import { formatMoney, formatShortDate } from "@/lib/formatters";
@@ -16,7 +16,7 @@ export function InicioView() {
   );
 
   const uncategorized = useMemo(
-    () => (summary?.expenses ?? []).filter((e) => !e.category_id),
+    () => (summary?.expenses ?? []).filter((e) => e.entry_type !== "income" && !e.category_id),
     [summary],
   );
 
@@ -41,9 +41,12 @@ export function InicioView() {
   if (!summary) return null;
 
   const { salaryUYU, totals } = summary;
-  const pctUsed = salaryUYU > 0 ? Math.min(100, Math.round((totals.uyu / salaryUYU) * 100)) : 0;
-  const highUsage = salaryUYU > 0 && totals.uyu / salaryUYU >= 0.9;
-  const usdCount = summary.expenses.filter((e) => e.currency === "USD").length;
+  const extraIncomeUYU = totals.extraIncomeUYU ?? 0;
+  const extraIncomeUSD = totals.extraIncomeUSD ?? 0;
+  const totalIncomeUYU = totals.totalIncomeUYU ?? salaryUYU + extraIncomeUYU;
+  const pctUsed = totalIncomeUYU > 0 ? Math.min(100, Math.round((totals.uyu / totalIncomeUYU) * 100)) : 0;
+  const highUsage = totalIncomeUYU > 0 && totals.uyu / totalIncomeUYU >= 0.9;
+  const usdCount = summary.expenses.filter((e) => e.entry_type !== "income" && e.currency === "USD").length;
 
   return (
     <motion.div
@@ -98,6 +101,20 @@ export function InicioView() {
                 Gastado: <strong className="font-medium text-ink">{formatMoney(totals.uyu, "UYU")}</strong> ({pctUsed}%)
               </span>
             </div>
+            {(extraIncomeUYU > 0 || extraIncomeUSD > 0) && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {extraIncomeUYU > 0 && (
+                  <span className="tabular-nums inline-flex items-center gap-1 rounded-full bg-sage/30 px-2.5 py-1 text-[11px] font-medium text-[#265c44]">
+                    + {formatMoney(extraIncomeUYU, "UYU")} extras
+                  </span>
+                )}
+                {extraIncomeUSD > 0 && (
+                  <span className="tabular-nums inline-flex items-center gap-1 rounded-full bg-sage/30 px-2.5 py-1 text-[11px] font-medium text-[#265c44]">
+                    + {formatMoney(extraIncomeUSD, "USD")} extras
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </motion.section>
 
@@ -229,7 +246,8 @@ export function InicioView() {
           ) : (
             <div className="divide-y divide-border">
               {recentExpenses.map((exp) => {
-                const cat = exp.category_id ? catMap.get(exp.category_id) : null;
+                const isIncome = exp.entry_type === "income";
+                const cat = !isIncome && exp.category_id ? catMap.get(exp.category_id) : null;
                 return (
                   <button
                     key={exp.id}
@@ -239,10 +257,14 @@ export function InicioView() {
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <span
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-surface-subtle"
-                        style={{ color: cat?.color ?? "#ff682c" }}
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] ${
+                          isIncome ? "bg-sage/35 text-[#265c44]" : "bg-surface-subtle"
+                        }`}
+                        style={isIncome ? undefined : { color: cat?.color ?? "#ff682c" }}
                       >
-                        {exp.source === "apple_pay" ? (
+                        {isIncome ? (
+                          <ArrowDownLeft className="h-4 w-4" />
+                        ) : exp.source === "apple_pay" ? (
                           <CreditCard className="h-4 w-4" />
                         ) : exp.source === "recurring" ? (
                           <Repeat className="h-4 w-4" />
@@ -255,12 +277,21 @@ export function InicioView() {
                           {exp.merchant_clean}
                         </p>
                         <p className="truncate text-xs text-ink-muted">
-                          {cat ? cat.name : "Sin categorizar"} · {formatShortDate(exp.occurred_at)}
+                          {isIncome
+                            ? "Ingreso extra"
+                            : cat
+                              ? cat.name
+                              : "Sin categorizar"}{" "}
+                          · {formatShortDate(exp.occurred_at)}
                         </p>
                       </div>
                     </div>
-                    <span className="tabular-nums shrink-0 text-sm font-medium text-ink">
-                      {formatMoney(exp.amount, exp.currency)}
+                    <span
+                      className={`tabular-nums shrink-0 text-sm font-medium ${
+                        isIncome ? "text-[#265c44]" : "text-ink"
+                      }`}
+                    >
+                      {isIncome ? `+ ${formatMoney(exp.amount, exp.currency)}` : formatMoney(exp.amount, exp.currency)}
                     </span>
                   </button>
                 );

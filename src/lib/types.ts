@@ -1,5 +1,7 @@
 export type Currency = "UYU" | "USD";
 
+export type EntryType = "expense" | "income";
+
 export type ExpenseSource = "apple_pay" | "manual" | "recurring";
 
 export interface Profile {
@@ -51,6 +53,7 @@ export interface Expense {
   notes: string | null;
   occurred_at: string;
   month_key: string;
+  entry_type?: EntryType;
 }
 
 export interface MonthlyTrendPoint {
@@ -72,6 +75,9 @@ export interface MonthSummaryPayload {
     uyu: number;
     usd: number;
     availableUYU: number;
+    extraIncomeUYU?: number;
+    extraIncomeUSD?: number;
+    totalIncomeUYU?: number;
     unnecessaryUYU: number;
     unnecessaryCount: number;
     uncategorizedCount: number;

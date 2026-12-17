@@ -20,6 +20,7 @@ export async function POST(request: Request) {
     merchant_clean?: string;
     notes?: string;
     occurred_at?: string;
+    entry_type?: "expense" | "income";
   };
 
   const amount = Number(body.amount);
@@ -27,11 +28,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Ingresá un monto válido mayor a 0" }, { status: 400 });
   }
 
+  const entryType = body.entry_type === "income" ? "income" : "expense";
   const currency = body.currency === "USD" ? "USD" : "UYU";
   const occurredDate = body.occurred_at ? new Date(body.occurred_at) : new Date();
   const validDate = Number.isNaN(occurredDate.getTime()) ? new Date() : occurredDate;
   const monthKey = getMonthKeyFromDate(validDate);
-  const merchantClean = cleanMerchantName(body.merchant_clean || "Gasto manual");
+  const fallbackLabel = entryType === "income" ? "Ingreso extra" : "Gasto manual";
+  const merchantClean = cleanMerchantName(body.merchant_clean || fallbackLabel);
   const normalized = normalizeMerchant(merchantClean) || null;
 
   const { data, error } = await supabase
@@ -40,11 +43,12 @@ export async function POST(request: Request) {
       user_id: user.id,
       amount: Math.round(amount * 100) / 100,
       currency,
-      category_id: body.category_id || null,
+      category_id: entryType === "income" ? null : body.category_id || null,
       merchant_raw: merchantClean,
       merchant_clean: merchantClean,
       normalized_merchant: normalized,
       source: "manual",
+      entry_type: entryType,
       notes: body.notes?.trim() || null,
       occurred_at: validDate.toISOString(),
       month_key: monthKey,

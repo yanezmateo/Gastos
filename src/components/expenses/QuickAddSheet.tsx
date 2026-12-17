@@ -5,7 +5,7 @@ import { Drawer } from "vaul";
 import { motion } from "motion/react";
 import { Check, Trash2, X } from "lucide-react";
 import { useApp } from "@/components/AppContext";
-import type { Currency } from "@/lib/types";
+import type { Currency, EntryType } from "@/lib/types";
 
 function toLocalInputDate(iso?: string): string {
   const d = iso ? new Date(iso) : new Date();
@@ -19,6 +19,7 @@ export function QuickAddSheet() {
   const { sheetOpen, closeSheet, editingExpense, summary, refresh } = useApp();
   const categories = summary?.categories ?? [];
 
+  const [entryType, setEntryType] = useState<EntryType>("expense");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState<Currency>("UYU");
   const [categoryId, setCategoryId] = useState<string>("");
@@ -68,6 +69,7 @@ export function QuickAddSheet() {
     if (!sheetOpen) return;
     setErr(null);
     if (editingExpense) {
+      setEntryType(editingExpense.entry_type === "income" ? "income" : "expense");
       setAmount(String(editingExpense.amount));
       setCurrency(editingExpense.currency);
       setCategoryId(editingExpense.category_id ?? "");
@@ -75,6 +77,7 @@ export function QuickAddSheet() {
       setNotes(editingExpense.notes ?? "");
       setDateStr(toLocalInputDate(editingExpense.occurred_at));
     } else {
+      setEntryType("expense");
       setAmount("");
       setCurrency("UYU");
       setCategoryId(categories[0]?.id ?? "");
@@ -119,8 +122,10 @@ export function QuickAddSheet() {
         body: JSON.stringify({
           amount: numericAmount,
           currency,
-          category_id: categoryId || null,
-          merchant_clean: merchant.trim() || "Gasto manual",
+          entry_type: entryType,
+          category_id: entryType === "income" ? null : categoryId || null,
+          merchant_clean:
+            merchant.trim() || (entryType === "income" ? "Ingreso extra" : "Gasto manual"),
           notes: notes.trim() || null,
           occurred_at: occurredAt,
         }),
@@ -178,12 +183,24 @@ export function QuickAddSheet() {
           <div className="shrink-0 px-5 pb-3 pt-3">
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-border-strong" />
             <Drawer.Title className="sr-only">
-              {editingExpense ? "Editar gasto" : "Nuevo gasto"}
+              {editingExpense
+                ? entryType === "income"
+                  ? "Editar ingreso"
+                  : "Editar gasto"
+                : entryType === "income"
+                  ? "Nuevo ingreso"
+                  : "Nuevo gasto"}
             </Drawer.Title>
 
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[19px] font-medium tracking-[-0.015em] text-ink">
-                {editingExpense ? "Editar gasto" : "Nuevo gasto"}
+                {editingExpense
+                  ? entryType === "income"
+                    ? "Editar ingreso"
+                    : "Editar gasto"
+                  : entryType === "income"
+                    ? "Nuevo ingreso"
+                    : "Nuevo gasto"}
               </h2>
               <div className="flex items-center gap-2">
                 <div className="flex rounded-full bg-surface-subtle p-1">
@@ -226,13 +243,52 @@ export function QuickAddSheet() {
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
             {/* Cuerpo scrolleable */}
             <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 pb-3">
+              {/* Selector Gasto | Ingreso */}
+              <div className="grid grid-cols-2 gap-1 rounded-full bg-surface-subtle p-1">
+                {(
+                  [
+                    { value: "expense", label: "Gasto" },
+                    { value: "income", label: "Ingreso" },
+                  ] as const
+                ).map((opt) => {
+                  const active = entryType === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setEntryType(opt.value)}
+                      className={`rounded-full py-1.5 text-xs font-medium transition-colors ${
+                        active
+                          ? opt.value === "income"
+                            ? "bg-[#265c44] text-white"
+                            : "bg-ink text-white"
+                          : "text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* Monto grande */}
-              <div className="rounded-[16px] bg-surface-subtle px-4 py-3">
+              <div
+                className={`rounded-[16px] px-4 py-3 transition-colors ${
+                  entryType === "income" ? "bg-sage/25" : "bg-surface-subtle"
+                }`}
+              >
                 <label className="block text-xs font-medium text-ink-muted">
-                  Monto ({currency})
+                  {entryType === "income"
+                    ? `Monto a ingresar (${currency})`
+                    : `Monto (${currency})`}
                 </label>
                 <div className="mt-1 flex items-baseline gap-2">
-                  <span className="text-2xl font-normal text-ink-muted">
+                  <span
+                    className={`text-2xl font-normal ${
+                      entryType === "income" ? "text-[#265c44]" : "text-ink-muted"
+                    }`}
+                  >
+                    {entryType === "income" ? "+ " : ""}
                     {currency === "USD" ? "US$" : "$U"}
                   </span>
                   <input
@@ -252,12 +308,16 @@ export function QuickAddSheet() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink-muted">
-                    ¿En qué se gastó?
+                    {entryType === "income" ? "¿De dónde vino?" : "¿En qué se gastó?"}
                   </label>
                   <input
                     type="text"
                     enterKeyHint="done"
-                    placeholder="Ej: Devoto, Alfajor, Café..."
+                    placeholder={
+                      entryType === "income"
+                        ? "Ej: Papá, Bono, Aguinaldo, Venta..."
+                        : "Ej: Devoto, Alfajor, Café..."
+                    }
                     value={merchant}
                     onFocus={handleFieldFocus}
                     onChange={(e) => setMerchant(e.target.value)}
@@ -278,36 +338,38 @@ export function QuickAddSheet() {
                 </div>
               </div>
 
-              {/* Chips de Categoría */}
-              <div>
-                <label className="mb-2 block text-xs font-medium text-ink-muted">
-                  Categoría
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((cat) => {
-                    const selected = categoryId === cat.id;
-                    return (
-                      <motion.button
-                        key={cat.id}
-                        type="button"
-                        whileTap={{ scale: 0.96 }}
-                        onClick={() => setCategoryId(cat.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                          selected
-                            ? "border-ink bg-ink text-white"
-                            : "border-border bg-surface text-ink-secondary hover:bg-surface-subtle"
-                        }`}
-                      >
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: cat.color }}
-                        />
-                        {cat.name}
-                      </motion.button>
-                    );
-                  })}
+              {/* Chips de Categoría (solo para gastos) */}
+              {entryType === "expense" && (
+                <div>
+                  <label className="mb-2 block text-xs font-medium text-ink-muted">
+                    Categoría
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {categories.map((cat) => {
+                      const selected = categoryId === cat.id;
+                      return (
+                        <motion.button
+                          key={cat.id}
+                          type="button"
+                          whileTap={{ scale: 0.96 }}
+                          onClick={() => setCategoryId(cat.id)}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                            selected
+                              ? "border-ink bg-ink text-white"
+                              : "border-border bg-surface text-ink-secondary hover:bg-surface-subtle"
+                          }`}
+                        >
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: cat.color }}
+                          />
+                          {cat.name}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Nota opcional */}
               <div>
@@ -354,10 +416,18 @@ export function QuickAddSheet() {
                   type="submit"
                   whileTap={{ scale: 0.98 }}
                   disabled={saving}
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink px-6 text-[15px] font-medium text-white disabled:opacity-60"
+                  className={`flex h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-[15px] font-medium text-white disabled:opacity-60 ${
+                    entryType === "income" ? "bg-[#265c44]" : "bg-ink"
+                  }`}
                 >
                   <Check className="h-4 w-4" />
-                  {saving ? "Guardando..." : editingExpense ? "Guardar cambios" : "Guardar gasto"}
+                  {saving
+                    ? "Guardando..."
+                    : editingExpense
+                      ? "Guardar cambios"
+                      : entryType === "income"
+                        ? "Guardar ingreso"
+                        : "Guardar gasto"}
                 </motion.button>
               </div>
             </div>

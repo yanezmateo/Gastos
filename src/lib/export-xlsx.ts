@@ -17,21 +17,38 @@ export function exportMonthToXlsx(params: {
   const { monthKey, salaryUYU, expenses, categories } = params;
   const catMap = new Map(categories.map((c) => [c.id, c.name]));
 
-  const rows = expenses.map((exp) => ({
-    Fecha: formatShortDate(exp.occurred_at),
-    Hora: formatTime(exp.occurred_at),
-    Comercio: exp.merchant_clean,
-    Categoría: exp.category_id ? (catMap.get(exp.category_id) ?? "Otros") : "Sin categorizar",
-    Origen: SOURCE_LABELS[exp.source] ?? exp.source,
-    Moneda: exp.currency,
-    Monto: Number(exp.amount),
-    Notas: exp.notes ?? "",
-  }));
+  const rows = expenses.map((exp) => {
+    const isIncome = exp.entry_type === "income";
+    return {
+      Fecha: formatShortDate(exp.occurred_at),
+      Hora: formatTime(exp.occurred_at),
+      Tipo: isIncome ? "Ingreso" : "Gasto",
+      Comercio: exp.merchant_clean,
+      Categoría: isIncome
+        ? "Ingreso extra"
+        : exp.category_id
+          ? (catMap.get(exp.category_id) ?? "Otros")
+          : "Sin categorizar",
+      Origen: isIncome ? "Ingreso extra" : SOURCE_LABELS[exp.source] ?? exp.source,
+      Moneda: exp.currency,
+      Monto: Number(exp.amount),
+      Notas: exp.notes ?? "",
+    };
+  });
 
-  const totalUYU = expenses
+  const spendItems = expenses.filter((e) => e.entry_type !== "income");
+  const incomeItems = expenses.filter((e) => e.entry_type === "income");
+
+  const totalUYU = spendItems
     .filter((e) => e.currency === "UYU")
     .reduce((acc, e) => acc + Number(e.amount), 0);
-  const totalUSD = expenses
+  const totalUSD = spendItems
+    .filter((e) => e.currency === "USD")
+    .reduce((acc, e) => acc + Number(e.amount), 0);
+  const extraIncomeUYU = incomeItems
+    .filter((e) => e.currency === "UYU")
+    .reduce((acc, e) => acc + Number(e.amount), 0);
+  const extraIncomeUSD = incomeItems
     .filter((e) => e.currency === "USD")
     .reduce((acc, e) => acc + Number(e.amount), 0);
 
@@ -41,7 +58,7 @@ export function exportMonthToXlsx(params: {
   }
   summaryMap.set("uncategorized", { name: "Sin categorizar", uyu: 0, usd: 0 });
 
-  for (const exp of expenses) {
+  for (const exp of spendItems) {
     const key = exp.category_id && summaryMap.has(exp.category_id) ? exp.category_id : "uncategorized";
     const entry = summaryMap.get(key)!;
     if (exp.currency === "USD") entry.usd += Number(exp.amount);
@@ -51,8 +68,11 @@ export function exportMonthToXlsx(params: {
   const summaryRows: Array<Record<string, string | number>> = [
     { Concepto: `Resumen ${formatMonthLabel(monthKey)}`, "Total UYU ($U)": "", "Total USD (US$)": "" },
     { Concepto: "Sueldo del mes (UYU)", "Total UYU ($U)": salaryUYU, "Total USD (US$)": "" },
+    ...(extraIncomeUYU > 0 || extraIncomeUSD > 0
+      ? [{ Concepto: "Ingresos extra", "Total UYU ($U)": extraIncomeUYU, "Total USD (US$)": extraIncomeUSD }]
+      : []),
     { Concepto: "Total gastado", "Total UYU ($U)": totalUYU, "Total USD (US$)": totalUSD },
-    { Concepto: "Disponible en UYU", "Total UYU ($U)": salaryUYU - totalUYU, "Total USD (US$)": "" },
+    { Concepto: "Disponible en UYU", "Total UYU ($U)": salaryUYU + extraIncomeUYU - totalUYU, "Total USD (US$)": "" },
     { Concepto: "", "Total UYU ($U)": "", "Total USD (US$)": "" },
     { Concepto: "Desglose por categoría", "Total UYU ($U)": "UYU", "Total USD (US$)": "USD" },
   ];
@@ -70,11 +90,12 @@ export function exportMonthToXlsx(params: {
   const wsMovs = XLSX.utils.json_to_sheet(
     rows.length > 0
       ? rows
-      : [{ Fecha: "", Hora: "", Comercio: "Sin movimientos en este mes", Categoría: "", Origen: "", Moneda: "", Monto: 0, Notas: "" }],
+      : [{ Fecha: "", Hora: "", Tipo: "", Comercio: "Sin movimientos en este mes", Categoría: "", Origen: "", Moneda: "", Monto: 0, Notas: "" }],
   );
   wsMovs["!cols"] = [
     { wch: 12 },
     { wch: 8 },
+    { wch: 10 },
     { wch: 28 },
     { wch: 20 },
     { wch: 18 },

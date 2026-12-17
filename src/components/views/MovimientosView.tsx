@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { CreditCard, Download, Pencil, Repeat, Search, Tag } from "lucide-react";
+import { ArrowDownLeft, CreditCard, Download, Pencil, Repeat, Search, Tag } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { cardItemVariants, staggerContainerVariants } from "@/components/ui/MotionStagger";
 import { exportMonthToXlsx } from "@/lib/export-xlsx";
@@ -36,18 +36,29 @@ export function MovimientosView() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (summary?.expenses ?? []).filter((exp) => {
+      const isIncome = exp.entry_type === "income";
       if (currencyFilter !== "ALL" && exp.currency !== currencyFilter) return false;
-      if (sourceFilter !== "ALL" && exp.source !== sourceFilter) return false;
-      if (categoryFilter === "UNCATEGORIZED" && exp.category_id !== null) return false;
+      if (sourceFilter === "income") {
+        if (!isIncome) return false;
+      } else if (sourceFilter !== "ALL" && exp.source !== sourceFilter) {
+        return false;
+      }
+      if (categoryFilter === "UNCATEGORIZED" && (isIncome || exp.category_id !== null)) {
+        return false;
+      }
       if (
         categoryFilter !== "ALL" &&
         categoryFilter !== "UNCATEGORIZED" &&
-        exp.category_id !== categoryFilter
+        (isIncome || exp.category_id !== categoryFilter)
       ) {
         return false;
       }
       if (q) {
-        const catName = exp.category_id ? (catMap.get(exp.category_id)?.name ?? "") : "sin categorizar";
+        const catName = isIncome
+          ? "ingreso extra"
+          : exp.category_id
+            ? (catMap.get(exp.category_id)?.name ?? "")
+            : "sin categorizar";
         const hay = `${exp.merchant_clean} ${exp.notes ?? ""} ${catName}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
@@ -72,11 +83,18 @@ export function MovimientosView() {
   const filteredTotals = useMemo(() => {
     let uyu = 0;
     let usd = 0;
+    let incomeUYU = 0;
+    let incomeUSD = 0;
     for (const item of filtered) {
-      if (item.currency === "USD") usd += Number(item.amount);
-      else uyu += Number(item.amount);
+      if (item.entry_type === "income") {
+        if (item.currency === "USD") incomeUSD += Number(item.amount);
+        else incomeUYU += Number(item.amount);
+      } else {
+        if (item.currency === "USD") usd += Number(item.amount);
+        else uyu += Number(item.amount);
+      }
     }
-    return { uyu, usd };
+    return { uyu, usd, incomeUYU, incomeUSD };
   }, [filtered]);
 
   if (loading && !summary) {
@@ -166,15 +184,26 @@ export function MovimientosView() {
             <option value="apple_pay">Apple Pay</option>
             <option value="recurring">Fijo / Suscripción</option>
             <option value="manual">Manual</option>
+            <option value="income">Ingresos extra</option>
           </select>
 
-          <div className="ml-auto flex items-center gap-3 text-xs text-ink-muted">
+          <div className="ml-auto flex flex-wrap items-center gap-3 text-xs text-ink-muted">
             <span className="tabular-nums">
               {filtered.length} mov. · <strong className="text-ink">{formatMoney(filteredTotals.uyu, "UYU")}</strong>
             </span>
             {filteredTotals.usd > 0 && (
               <span className="tabular-nums font-medium text-ink">
                 {formatMoney(filteredTotals.usd, "USD")}
+              </span>
+            )}
+            {filteredTotals.incomeUYU > 0 && (
+              <span className="tabular-nums font-medium text-[#265c44]">
+                + {formatMoney(filteredTotals.incomeUYU, "UYU")}
+              </span>
+            )}
+            {filteredTotals.incomeUSD > 0 && (
+              <span className="tabular-nums font-medium text-[#265c44]">
+                + {formatMoney(filteredTotals.incomeUSD, "USD")}
               </span>
             )}
           </div>
@@ -203,7 +232,8 @@ export function MovimientosView() {
                 </p>
                 <div className="divide-y divide-border">
                   {group.items.map((exp) => {
-                    const cat = exp.category_id ? catMap.get(exp.category_id) : null;
+                    const isIncome = exp.entry_type === "income";
+                    const cat = !isIncome && exp.category_id ? catMap.get(exp.category_id) : null;
                     return (
                       <button
                         key={exp.id}
@@ -213,10 +243,14 @@ export function MovimientosView() {
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <span
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-surface-subtle"
-                            style={{ color: cat?.color ?? "#ff682c" }}
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] ${
+                              isIncome ? "bg-sage/35 text-[#265c44]" : "bg-surface-subtle"
+                            }`}
+                            style={isIncome ? undefined : { color: cat?.color ?? "#ff682c" }}
                           >
-                            {exp.source === "apple_pay" ? (
+                            {isIncome ? (
+                              <ArrowDownLeft className="h-4 w-4" />
+                            ) : exp.source === "apple_pay" ? (
                               <CreditCard className="h-4 w-4" />
                             ) : exp.source === "recurring" ? (
                               <Repeat className="h-4 w-4" />
@@ -229,12 +263,21 @@ export function MovimientosView() {
                               {exp.merchant_clean}
                             </p>
                             <p className="truncate text-xs text-ink-muted">
-                              {cat ? cat.name : "Sin categorizar"} · {formatTime(exp.occurred_at)}
+                              {isIncome
+                                ? "Ingreso extra"
+                                : cat
+                                  ? cat.name
+                                  : "Sin categorizar"}{" "}
+                              · {formatTime(exp.occurred_at)}
                             </p>
                           </div>
                         </div>
-                        <span className="tabular-nums shrink-0 text-sm font-medium text-ink">
-                          {formatMoney(exp.amount, exp.currency)}
+                        <span
+                          className={`tabular-nums shrink-0 text-sm font-medium ${
+                            isIncome ? "text-[#265c44]" : "text-ink"
+                          }`}
+                        >
+                          {isIncome ? `+ ${formatMoney(exp.amount, exp.currency)}` : formatMoney(exp.amount, exp.currency)}
                         </span>
                       </button>
                     );
@@ -264,7 +307,8 @@ export function MovimientosView() {
                 </thead>
                 <tbody className="divide-y divide-border">
                   {filtered.map((exp) => {
-                    const cat = exp.category_id ? catMap.get(exp.category_id) : null;
+                    const isIncome = exp.entry_type === "income";
+                    const cat = !isIncome && exp.category_id ? catMap.get(exp.category_id) : null;
                     return (
                       <tr
                         key={exp.id}
@@ -281,27 +325,34 @@ export function MovimientosView() {
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="inline-flex items-center gap-2">
-                            <span
-                              className="h-2.5 w-2.5 shrink-0 rounded-full"
-                              style={{ backgroundColor: cat?.color ?? "#ff682c" }}
-                            />
-                            <select
-                              value={exp.category_id ?? ""}
-                              onChange={(e) => assignCategory(exp.id, e.target.value || null)}
-                              className="rounded-[8px] border border-border bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink outline-none focus:border-ink"
-                            >
-                              <option value="">Sin categorizar</option>
-                              {summary.categories.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.name}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
+                          {isIncome ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-sage/35 px-2.5 py-1 text-xs font-medium text-[#265c44]">
+                              <ArrowDownLeft className="h-3 w-3" />
+                              Ingreso extra
+                            </span>
+                          ) : (
+                            <div className="inline-flex items-center gap-2">
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: cat?.color ?? "#ff682c" }}
+                              />
+                              <select
+                                value={exp.category_id ?? ""}
+                                onChange={(e) => assignCategory(exp.id, e.target.value || null)}
+                                className="rounded-[8px] border border-border bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink outline-none focus:border-ink"
+                              >
+                                <option value="">Sin categorizar</option>
+                                {summary.categories.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-xs text-ink-muted">
-                          {SOURCE_LABELS[exp.source] ?? exp.source}
+                          {isIncome ? "Ingreso" : SOURCE_LABELS[exp.source] ?? exp.source}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <span
@@ -314,8 +365,12 @@ export function MovimientosView() {
                             {exp.currency}
                           </span>
                         </td>
-                        <td className="tabular-nums whitespace-nowrap px-5 py-3 text-right font-medium text-ink">
-                          {formatMoney(exp.amount, exp.currency)}
+                        <td
+                          className={`tabular-nums whitespace-nowrap px-5 py-3 text-right font-medium ${
+                            isIncome ? "text-[#265c44]" : "text-ink"
+                          }`}
+                        >
+                          {isIncome ? `+ ${formatMoney(exp.amount, exp.currency)}` : formatMoney(exp.amount, exp.currency)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right">
                           <button

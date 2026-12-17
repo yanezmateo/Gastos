@@ -65,7 +65,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
           className="mb-6 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-white transition-colors hover:bg-charcoal"
         >
           <Plus className="h-4 w-4" />
-          Nuevo gasto
+          Nuevo movimiento
         </motion.button>
 
         <nav className="flex flex-1 flex-col gap-1">
@@ -201,7 +201,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
             type="button"
             whileTap={{ scale: 0.92 }}
             onClick={openCreateSheet}
-            aria-label="Nuevo gasto"
+            aria-label="Nuevo gasto o ingreso"
             className="mx-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink text-white shadow-[0_4px_14px_rgba(25,26,23,0.22)]"
           >
             <Plus className="h-5 w-5" />

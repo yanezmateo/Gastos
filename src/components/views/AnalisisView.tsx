@@ -19,7 +19,7 @@ export function AnalisisView() {
     const totals = new Map<string, DonutSlice>();
 
     for (const exp of summary.expenses) {
-      if (exp.currency !== currency) continue;
+      if (exp.entry_type === "income" || exp.currency !== currency) continue;
       const cat = exp.category_id ? catMap.get(exp.category_id) : null;
       const key = cat?.id ?? "uncategorized";
       const existing = totals.get(key) ?? {
@@ -41,7 +41,7 @@ export function AnalisisView() {
     if (!summary) return [];
     const map = new Map<string, { name: string; amount: number; count: number }>();
     for (const exp of summary.expenses) {
-      if (exp.currency !== currency) continue;
+      if (exp.entry_type === "income" || exp.currency !== currency) continue;
       const key = exp.merchant_clean.toLowerCase();
       const entry = map.get(key) ?? { name: exp.merchant_clean, amount: 0, count: 0 };
       entry.amount += Number(exp.amount);
@@ -110,7 +110,7 @@ export function AnalisisView() {
           <InteractiveDonut
             slices={slices}
             currency={currency}
-            salaryUYU={summary.salaryUYU}
+            salaryUYU={summary.totals.totalIncomeUYU ?? summary.salaryUYU}
           />
         </motion.section>
 

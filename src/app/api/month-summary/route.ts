@@ -48,7 +48,7 @@ export async function GET(request: Request) {
           .order("occurred_at", { ascending: false }),
         supabase
           .from("expenses")
-          .select("month_key, amount, currency, category_id")
+          .select("month_key, amount, currency, category_id, entry_type")
           .eq("user_id", user.id)
           .gte("month_key", startTrendMonth)
           .lte("month_key", monthKey),
@@ -71,6 +71,7 @@ export async function GET(request: Request) {
     const expenses: Expense[] = (monthExpensesRes.data ?? []).map((row) => ({
       ...row,
       amount: Number(row.amount),
+      entry_type: row.entry_type === "income" ? "income" : "expense",
     })) as Expense[];
 
     const trendRows = [...(trendRes.data ?? [])];
@@ -126,6 +127,7 @@ export async function GET(request: Request) {
             const typed: Expense = {
               ...row,
               amount: Number(row.amount),
+              entry_type: row.entry_type === "income" ? "income" : "expense",
             } as Expense;
             expenses.push(typed);
             trendRows.push({
@@ -133,6 +135,7 @@ export async function GET(request: Request) {
               amount: typed.amount,
               currency: typed.currency,
               category_id: typed.category_id,
+              entry_type: typed.entry_type ?? "expense",
             });
           }
           expenses.sort(
@@ -148,12 +151,23 @@ export async function GET(request: Request) {
 
     let uyu = 0;
     let usd = 0;
+    let extraIncomeUYU = 0;
+    let extraIncomeUSD = 0;
     let unnecessaryUYU = 0;
     let unnecessaryCount = 0;
     let uncategorizedCount = 0;
 
     for (const exp of expenses) {
       const amt = Number(exp.amount);
+      if (exp.entry_type === "income") {
+        if (exp.currency === "USD") {
+          extraIncomeUSD += amt;
+        } else {
+          extraIncomeUYU += amt;
+        }
+        continue;
+      }
+
       if (exp.currency === "USD") {
         usd += amt;
       } else {
@@ -180,6 +194,7 @@ export async function GET(request: Request) {
     }
 
     for (const row of trendRows) {
+      if (row.entry_type === "income") continue;
       const point = trendMap.get(row.month_key as string);
       if (!point) continue;
       const amt = Number(row.amount);
@@ -193,6 +208,8 @@ export async function GET(request: Request) {
       }
     }
 
+    const totalIncomeUYU = Math.round((salaryUYU + extraIncomeUYU) * 100) / 100;
+
     return NextResponse.json({
       monthKey,
       profile,
@@ -203,7 +220,10 @@ export async function GET(request: Request) {
       totals: {
         uyu: Math.round(uyu * 100) / 100,
         usd: Math.round(usd * 100) / 100,
-        availableUYU: Math.round((salaryUYU - uyu) * 100) / 100,
+        availableUYU: Math.round((salaryUYU + extraIncomeUYU - uyu) * 100) / 100,
+        extraIncomeUYU: Math.round(extraIncomeUYU * 100) / 100,
+        extraIncomeUSD: Math.round(extraIncomeUSD * 100) / 100,
+        totalIncomeUYU,
         unnecessaryUYU: Math.round(unnecessaryUYU * 100) / 100,
         unnecessaryCount,
         uncategorizedCount,
