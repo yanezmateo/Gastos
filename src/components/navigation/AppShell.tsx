@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { useApp, type AppTab } from "@/components/AppContext";
 import { QuickAddSheet } from "@/components/expenses/QuickAddSheet";
-import { LaunchSplash } from "@/components/ui/LaunchSplash";
 import { InicioView } from "@/components/views/InicioView";
 import { MovimientosView } from "@/components/views/MovimientosView";
 import { AnalisisView } from "@/components/views/AnalisisView";
@@ -244,7 +243,6 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
       </div>
 
       <QuickAddSheet />
-      <LaunchSplash />
     </div>
   );
 }

@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
   /* Superficies */
   --color-canvas: #f3f3f1;
   --color-surface: #ffffff;
