@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { motion } from "motion/react";
-import { ArrowDownLeft, Download, Pencil, Search } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowDownLeft, ChevronDown, Download, Pencil, Repeat, Search } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { cardItemVariants, staggerContainerVariants } from "@/components/ui/MotionStagger";
 import { CategoryIcon } from "@/lib/category-icons";
@@ -28,6 +28,7 @@ export function MovimientosView() {
   const [currencyFilter, setCurrencyFilter] = useState<"ALL" | "UYU" | "USD">("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [sourceFilter, setSourceFilter] = useState<string>("ALL");
+  const [fixedOpen, setFixedOpen] = useState(false);
 
   const catMap = useMemo(
     () => new Map((summary?.categories ?? []).map((c) => [c.id, c])),
@@ -67,9 +68,32 @@ export function MovimientosView() {
     });
   }, [summary, query, currencyFilter, categoryFilter, sourceFilter, catMap]);
 
+  const { fixedExpenses, regularExpenses, fixedTotals } = useMemo(() => {
+    const fixed: Expense[] = [];
+    const regular: Expense[] = [];
+    let uyu = 0;
+    let usd = 0;
+
+    for (const item of filtered) {
+      if (item.source === "recurring" && item.entry_type !== "income") {
+        fixed.push(item);
+        if (item.currency === "USD") usd += Number(item.amount);
+        else uyu += Number(item.amount);
+      } else {
+        regular.push(item);
+      }
+    }
+
+    return {
+      fixedExpenses: fixed,
+      regularExpenses: regular,
+      fixedTotals: { uyu, usd },
+    };
+  }, [filtered]);
+
   const groupedByDay = useMemo(() => {
     const groups: Array<{ label: string; items: Expense[] }> = [];
-    for (const item of filtered) {
+    for (const item of regularExpenses) {
       const label = formatDayHeader(item.occurred_at);
       const last = groups[groups.length - 1];
       if (last && last.label === label) {
@@ -79,7 +103,7 @@ export function MovimientosView() {
       }
     }
     return groups;
-  }, [filtered]);
+  }, [regularExpenses]);
 
   const filteredTotals = useMemo(() => {
     let uyu = 0;
@@ -102,6 +126,9 @@ export function MovimientosView() {
     return <div className="h-72 animate-pulse rounded-[24px] bg-surface" />;
   }
   if (!summary) return null;
+
+  const isFixedExpanded =
+    fixedOpen || (fixedExpenses.length > 0 && regularExpenses.length === 0);
 
   return (
     <motion.div
@@ -178,7 +205,13 @@ export function MovimientosView() {
 
           <select
             value={sourceFilter}
-            onChange={(e) => setSourceFilter(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setSourceFilter(next);
+              if (next === "recurring") {
+                setFixedOpen(true);
+              }
+            }}
             className="rounded-full border border-border bg-surface-subtle px-3 py-1.5 text-xs font-medium text-ink outline-none"
           >
             <option value="ALL">Todos los orígenes</option>
@@ -220,8 +253,114 @@ export function MovimientosView() {
         </motion.div>
       ) : (
         <>
-          {/* Vista Mobile: cajitas agrupadas por día */}
-          <div className="space-y-3 md:hidden">
+          {fixedExpenses.length > 0 && (
+            <motion.section
+              variants={cardItemVariants}
+              className="overflow-hidden rounded-[20px] border border-border bg-surface md:rounded-[24px]"
+            >
+              <button
+                type="button"
+                onClick={() => setFixedOpen((prev) => !prev)}
+                aria-expanded={isFixedExpanded}
+                className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-subtle/50 md:px-5 md:py-4"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-surface-subtle text-ink">
+                    <Repeat className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-ink">Fijos</span>
+                      <span className="tabular-nums rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+                        {fixedExpenses.length}
+                      </span>
+                    </div>
+                    <p className="truncate text-xs text-ink-muted">
+                      Gastos fijos y suscripciones del mes
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <div className="flex flex-col items-end">
+                    {fixedTotals.uyu > 0 && (
+                      <span className="tabular-nums text-sm font-medium text-[#b3483b]">
+                        - {formatMoney(fixedTotals.uyu, "UYU")}
+                      </span>
+                    )}
+                    {fixedTotals.usd > 0 && (
+                      <span
+                        className={`tabular-nums font-medium text-[#b3483b] ${
+                          fixedTotals.uyu > 0 ? "text-xs" : "text-sm"
+                        }`}
+                      >
+                        - {formatMoney(fixedTotals.usd, "USD")}
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className={`flex h-7 w-7 items-center justify-center rounded-full bg-surface-subtle text-ink-muted transition-transform duration-200 ${
+                      isFixedExpanded ? "rotate-180" : ""
+                    }`}
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                  </span>
+                </div>
+              </button>
+
+              <AnimatePresence initial={false}>
+                {isFixedExpanded ? (
+                  <motion.div
+                    key="fixed-expenses-list"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden border-t border-border"
+                  >
+                    <div className="divide-y divide-border px-4 md:px-5">
+                      {fixedExpenses.map((exp) => {
+                        const cat = exp.category_id ? catMap.get(exp.category_id) : null;
+                        return (
+                          <button
+                            key={exp.id}
+                            type="button"
+                            onClick={() => openEditSheet(exp)}
+                            className="flex w-full items-center justify-between gap-3 py-2.5 text-left transition-colors hover:bg-surface-subtle/40 active:bg-surface-subtle/60"
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-surface-subtle"
+                                style={{ color: cat?.color ?? "#ff682c" }}
+                              >
+                                <CategoryIcon category={cat} className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-medium text-ink">
+                                  {exp.merchant_clean}
+                                </p>
+                                <p className="truncate text-xs text-ink-muted">
+                                  {cat ? cat.name : "Sin categorizar"} · {formatShortDate(exp.occurred_at)}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="tabular-nums shrink-0 text-sm font-medium text-[#b3483b]">
+                              - {formatMoney(exp.amount, exp.currency)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </motion.section>
+          )}
+
+          {regularExpenses.length > 0 && (
+            <>
+              {/* Vista Mobile: cajitas agrupadas por día */}
+              <div className="space-y-3 md:hidden">
             {groupedByDay.map((group) => (
               <motion.div
                 key={group.label}
@@ -305,7 +444,7 @@ export function MovimientosView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((exp) => {
+                  {regularExpenses.map((exp) => {
                     const isIncome = exp.entry_type === "income";
                     const cat = !isIncome && exp.category_id ? catMap.get(exp.category_id) : null;
                     return (
@@ -392,6 +531,8 @@ export function MovimientosView() {
               </table>
             </div>
           </motion.div>
+            </>
+          )}
         </>
       )}
     </motion.div>
